@@ -71,6 +71,17 @@ export const AIChatbot = () => {
     setInput('');
     setIsTyping(true);
 
+    const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\\s]*$/i.test(userQuery);
+    if (isGreeting) {
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        text: "Hi! 👋 I can help you find products by category, budget, or product name. For example, try “Show me sports products under ₹2000”. What are you shopping for?",
+        products: []
+      }]);
+      setIsTyping(false);
+      return;
+    }
+
     try {
       const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
       let aiResponse;
