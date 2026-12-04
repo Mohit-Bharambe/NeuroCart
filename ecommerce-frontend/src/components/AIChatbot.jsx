@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, X, Send, Sparkles, User, MessageSquare } from 'lucide-react';
-import { simulateAIRecommendation } from '../utils/ai';
+import { Bot, X, Send, Sparkles } from 'lucide-react';
+import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
 
@@ -33,14 +33,15 @@ export const AIChatbot = () => {
     setIsTyping(true);
 
     try {
-      const aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
+      const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
+      const aiResponse = await api.chatWithAI(userQuery, history);
       setMessages(prev => [...prev, { 
         role: 'ai', 
         text: aiResponse.response,
         products: aiResponse.products 
       }]);
     } catch (e) {
-      setMessages(prev => [...prev, { role: 'ai', text: "Sorry, I'm having trouble thinking right now." }]);
+      setMessages(prev => [...prev, { role: 'ai', text: e.response?.data?.error || "Sorry, I'm having trouble thinking right now." }]);
     } finally {
       setIsTyping(false);
     }
