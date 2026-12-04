@@ -77,6 +77,12 @@ async function ensureOwnershipColumns() {
   }
 
   const orderColumns = await queryInterface.describeTable('Orders');
+  if (!orderColumns.shippingAddress) {
+    await queryInterface.addColumn('Orders', 'shippingAddress', {
+      type: DataTypes.JSON,
+      allowNull: true
+    });
+  }
   if (!orderColumns.paymentStatus) {
     await queryInterface.addColumn('Orders', 'paymentStatus', {
       type: DataTypes.STRING,
