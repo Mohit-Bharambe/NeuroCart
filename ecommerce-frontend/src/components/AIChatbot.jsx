@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, X, Send, Sparkles, ShoppingCart, Check } from 'lucide-react';
+import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
@@ -10,6 +10,7 @@ export const AIChatbot = () => {
   const { state, dispatch } = useAppContext();
   const { addToast } = useToast();
   const [addingProductId, setAddingProductId] = useState(null);
+  const [addedProductIds, setAddedProductIds] = useState([]);
   const [messages, setMessages] = useState([
     { 
       role: 'ai', 
@@ -47,6 +48,7 @@ export const AIChatbot = () => {
           }
         });
       }
+      setAddedProductIds((current) => current.includes(product.id) ? current : [...current, product.id]);
       addToast(`${product.name} added to cart!`, 'cart');
     } catch (error) {
       addToast(error.response?.data?.error || 'Could not add this product to your cart.', 'error');
@@ -151,8 +153,12 @@ export const AIChatbot = () => {
                         className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-900 px-2.5 py-2 text-[10px] font-semibold text-white transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
                         aria-label={`Add ${p.name} to cart`}
                       >
-                        {addingProductId === p.id ? <Check className="h-3 w-3" /> : <ShoppingCart className="h-3 w-3" />}
-                        {addingProductId === p.id ? 'Added' : 'Add'}
+                        {addingProductId === p.id
+                          ? <LoaderCircle className="h-3 w-3 animate-spin" />
+                          : addedProductIds.includes(p.id)
+                            ? <Check className="h-3 w-3" />
+                            : <ShoppingCart className="h-3 w-3" />}
+                        {addingProductId === p.id ? 'Adding' : addedProductIds.includes(p.id) ? 'Added' : 'Add'}
                       </button>
                     </div>
                   ))}
