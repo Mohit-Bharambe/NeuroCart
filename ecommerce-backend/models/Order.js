@@ -15,6 +15,11 @@ export const Order = sequelize.define('Order', {
       key: 'id'
     }
   },
+  paymentStatus: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'simulated_success'
+  },
   orderTimeMs: {
     type: DataTypes.BIGINT,
     allowNull: false
