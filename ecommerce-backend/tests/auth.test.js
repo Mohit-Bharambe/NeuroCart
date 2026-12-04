@@ -39,7 +39,7 @@ test('authentication middleware accepts a valid signed token', () => {
 
 test('authentication middleware rejects a tampered token', () => {
   const token = signToken('user-123');
-  const req = { headers: { authorization: `Bearer ${token.slice(0, -1)}x` } };
+  const req = { headers: { authorization: `Bearer ${token.replace(/\\.[^.]+$/, '.invalid')}` } };
   let statusCode;
   let responseBody;
   const res = {
