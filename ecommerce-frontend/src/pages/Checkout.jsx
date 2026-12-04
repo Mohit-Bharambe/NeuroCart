@@ -22,16 +22,27 @@ export const Checkout = () => {
   }, [state.token, state.cart]);
 
   const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const beforeDiscount = summary ? summary.totalCostBeforeTaxCents / 100 : subtotal;
-  const total = beforeDiscount * (1 - discount) * 1.1;
+  const productCostCents = summary?.productCostCents ?? Math.round(subtotal * 100);
+  const shippingCostCents = summary?.shippingCostCents ?? 0;
+  const beforeTaxCents = summary
+    ? summary.totalCostBeforeTaxCents
+    : productCostCents + shippingCostCents;
+  const discountCents = discount > 0
+    ? beforeTaxCents - Math.round(beforeTaxCents * (1 - discount))
+    : 0;
+  const discountedCents = beforeTaxCents - discountCents;
+  const taxCents = Math.round(discountedCents * 0.1);
+  const totalCents = discountedCents + taxCents;
+  const total = totalCents / 100;
 
   const applyCoupon = () => {
-    if (coupon.toUpperCase() === 'NEURO20') {
+    if (coupon.trim().toUpperCase() === 'NEURO20') {
       setDiscount(0.20);
       setError('');
       dispatch({ type: 'LOG_ACTION', payload: { type: 'apply_coupon', value: 'NEURO20' } });
     } else {
-      alert('Invalid coupon code. Try NEURO20.');
+      setDiscount(0);
+      setError('Invalid coupon code. Try NEURO20.');
     }
   };
 
@@ -169,7 +180,11 @@ export const Checkout = () => {
                 <input 
                   type="text" 
                   value={coupon}
-                  onChange={e => setCoupon(e.target.value)}
+                  onChange={e => {
+                    setCoupon(e.target.value);
+                    setDiscount(0);
+                    setError('');
+                  }}
                   placeholder="Coupon code (Try NEURO20)" 
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 pl-9 pr-4 text-sm"
                 />
@@ -188,12 +203,12 @@ export const Checkout = () => {
               </div>
               <div className="flex justify-between">
                 <span>Estimated tax (10%)</span>
-                <span>₹{(beforeDiscount * (1 - discount) * 0.1).toFixed(2)}</span>
+                <span>₹{(taxCents / 100).toFixed(2)}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-green-500 font-medium">
                   <span>Discount (20%)</span>
-                  <span>-₹{(beforeDiscount * discount).toFixed(2)}</span>
+                  <span>-₹{(discountCents / 100).toFixed(2)}</span>
                 </div>
               )}
             </div>
