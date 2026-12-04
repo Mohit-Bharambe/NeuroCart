@@ -87,6 +87,12 @@ router.post('/chat', async (req, res, next) => {
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
     if (!message || message.length > MAX_MESSAGE_LENGTH) return res.status(400).json({ error: 'Message must be between 1 and ' + MAX_MESSAGE_LENGTH + ' characters' });
     const history = Array.isArray(req.body.history) ? req.body.history.slice(-MAX_HISTORY_MESSAGES).filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string' && item.content.length <= MAX_MESSAGE_LENGTH).map((item) => ({ role: item.role, content: item.content })) : [];
+    if (/^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\\s]*$/i.test(message)) {
+      return res.json({
+        response: 'Hi! 👋 I can help you find products by category, budget, or product name. What are you shopping for?',
+        products: []
+      });
+    }
     const catalog = await Product.findAll({ limit: MAX_CATALOG_ITEMS });
     const contextualMessage = resolveContextQuery(message, history);
     let result;
