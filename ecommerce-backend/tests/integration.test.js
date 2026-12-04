@@ -74,6 +74,39 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   });
   assert.equal(aiFallback.status, 200);
   assert.equal(aiFallback.body.products[0].id, product.id);
+
+  const budgetShoe = await Product.create({
+    name: 'Budget Running Shoes',
+    image: 'images/budget-shoes.png',
+    rating: { stars: 4.2, count: 18 },
+    priceCents: 45000,
+    keywords: ['running shoes', 'footwear']
+  });
+  await Product.create({
+    name: 'Premium Running Shoes',
+    image: 'images/premium-shoes.png',
+    rating: { stars: 4.8, count: 90 },
+    priceCents: 125000,
+    keywords: ['running shoes', 'footwear']
+  });
+  const budgetResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'running shoes under ₹500' }
+  });
+  assert.equal(budgetResults.status, 200);
+  assert.ok(budgetResults.body.products.length > 0);
+  assert.ok(budgetResults.body.products.every((item) => item.priceCents <= 50000));
+  assert.ok(budgetResults.body.products.some((item) => item.id === budgetShoe.id));
+  assert.ok(budgetResults.body.products.every((item) => item.name !== 'Premium Running Shoes'));
+
+  const noBudgetResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'running shoes under ₹100' }
+  });
+  assert.equal(noBudgetResults.status, 200);
+  assert.equal(noBudgetResults.body.products.length, 0);
+  assert.match(noBudgetResults.body.response, /within that budget/i);
+
   assert.equal((await request('/api/ai/chat', {
     method: 'POST',
     body: { message: '' }
