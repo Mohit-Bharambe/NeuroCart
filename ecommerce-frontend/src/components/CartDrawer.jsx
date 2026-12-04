@@ -2,12 +2,39 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Trash2, Plus, Minus, CreditCard, ShoppingCart } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../services/api';
 
 export const CartDrawer = ({ isOpen }) => {
   const { state, dispatch } = useAppContext();
   const navigate = useNavigate();
 
   const total = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  const updateQuantity = async (item, quantity) => {
+    try {
+      if (state.token) {
+        await api.updateCartItem(item.productId || item.id, { quantity });
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        dispatch({ type: 'UPDATE_QUANTITY', payload: { id: item.id, quantity } });
+      }
+    } catch (error) {
+      console.error('Cart quantity update failed:', error);
+    }
+  };
+
+  const removeItem = async (item) => {
+    try {
+      if (state.token) {
+        await api.removeCartItem(item.productId || item.id);
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        dispatch({ type: 'REMOVE_FROM_CART', payload: item.id });
+      }
+    } catch (error) {
+      console.error('Cart item removal failed:', error);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -72,21 +99,22 @@ export const CartDrawer = ({ isOpen }) => {
                         <div className="flex items-center gap-3 mt-2">
                           <div className="flex items-center bg-white rounded-lg border border-gray-200">
                             <button 
-                              onClick={() => item.quantity > 1 ? dispatch({ type: 'UPDATE_QUANTITY', payload: { id: item.id, quantity: item.quantity - 1 } }) : dispatch({ type: 'REMOVE_FROM_CART', payload: item.id })}
+                              onClick={() => item.quantity > 1 ? updateQuantity(item, item.quantity - 1) : removeItem(item)}
                               className="p-1.5 hover:text-accent"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
                             <span className="px-2 text-sm font-medium">{item.quantity}</span>
                             <button 
-                              onClick={() => dispatch({ type: 'UPDATE_QUANTITY', payload: { id: item.id, quantity: item.quantity + 1 } })}
+                              onClick={() => updateQuantity(item, item.quantity + 1)}
+                              disabled={item.quantity >= 10}
                               className="p-1.5 hover:text-accent"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
                           <button 
-                            onClick={() => dispatch({ type: 'REMOVE_FROM_CART', payload: item.id })}
+                            onClick={() => removeItem(item)}
                             className="text-red-400 hover:text-red-600 ml-auto p-1.5 hover:bg-red-50 rounded-lg transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
