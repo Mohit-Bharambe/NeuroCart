@@ -65,6 +65,20 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     keywords: ['test', 'integration']
   });
   await DeliveryOption.create({ id: '1', deliveryDays: 3, priceCents: 500 });
+
+  process.env.AI_API_KEY = '';
+  process.env.AI_MODEL = '';
+  const aiFallback = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Integration Test Product' }
+  });
+  assert.equal(aiFallback.status, 200);
+  assert.equal(aiFallback.body.products[0].id, product.id);
+  assert.equal((await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: '' }
+  })).status, 400);
+
   const unownedProduct = await Product.create({
     name: 'Another Test Product',
     image: 'images/another-test-product.png',
