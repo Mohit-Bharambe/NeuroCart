@@ -29,6 +29,8 @@ const initialState = {
 
 function appReducer(state, action) {
   switch (action.type) {
+    case 'SET_CART':
+      return { ...state, cart: action.payload };
     case 'LOGIN':
       return { ...state, user: action.payload.user, token: action.payload.token };
     case 'LOGOUT':
