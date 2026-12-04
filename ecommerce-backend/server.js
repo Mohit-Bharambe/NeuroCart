@@ -143,4 +143,8 @@ export async function startServer() {
   }
 }
 
-startServer();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  startServer();
+}
+
+export default app;
