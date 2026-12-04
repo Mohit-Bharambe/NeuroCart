@@ -35,6 +35,23 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
+    const shippingAddress = req.body.shippingAddress;
+    const requiredAddressFields = ['fullName', 'address', 'city', 'postalCode'];
+    if (!shippingAddress || requiredAddressFields.some((field) =>
+      typeof shippingAddress[field] !== 'string' || !shippingAddress[field].trim()
+    )) {
+      return res.status(400).json({ error: 'Complete shipping details are required' });
+    }
+    if (requiredAddressFields.some((field) => shippingAddress[field].trim().length > 180)) {
+      return res.status(400).json({ error: 'Shipping details are too long' });
+    }
+    const couponCode = typeof req.body.couponCode === 'string'
+      ? req.body.couponCode.trim().toUpperCase()
+      : '';
+    if (couponCode && couponCode !== 'NEURO20') {
+      return res.status(400).json({ error: 'Invalid coupon code' });
+    }
+
     const order = await sequelize.transaction(async (transaction) => {
       const cartItems = await CartItem.findAll({
         where: { userId: req.user.id },
@@ -65,9 +82,11 @@ router.post('/', async (req, res, next) => {
         };
       }));
 
+      if (couponCode === 'NEURO20') totalCostCents = Math.round(totalCostCents * 0.8);
       totalCostCents = Math.round(totalCostCents * 1.1);
       const createdOrder = await Order.create({
         userId: req.user.id,
+        shippingAddress,
         paymentStatus: 'simulated_success',
         orderTimeMs: Date.now(),
         totalCostCents,
