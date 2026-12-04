@@ -87,6 +87,37 @@ export const api = {
     return { success: true, orderId: Math.random().toString(36).substring(7) };
   },
 
+  getCart: async () => {
+    const response = await axios.get('/api/cart-items?expand=product');
+    return response.data.map(item => {
+      const product = item.product;
+      if (!product) return null;
+      return {
+        id: product.id,
+        productId: product.id,
+        name: product.name,
+        image: product.image?.startsWith('http') ? product.image : `${BASE_URL}/${product.image}`,
+        price: product.priceCents / 100,
+        quantity: item.quantity,
+        deliveryOptionId: item.deliveryOptionId
+      };
+    }).filter(Boolean);
+  },
+
+  addCartItem: async (productId, quantity = 1) => {
+    const response = await axios.post('/api/cart-items', { productId, quantity });
+    return response.data;
+  },
+
+  updateCartItem: async (productId, updates) => {
+    const response = await axios.put(`/api/cart-items/${productId}`, updates);
+    return response.data;
+  },
+
+  removeCartItem: async (productId) => {
+    await axios.delete(`/api/cart-items/${productId}`);
+  },
+
   login: async (email, password) => {
     const response = await axios.post('/api/auth/login', { email, password });
     return response.data;
