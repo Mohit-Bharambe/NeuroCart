@@ -39,7 +39,7 @@ function appReducer(state, action) {
       const existingItem = state.cart.find(item => item.id === action.payload.id);
       const newCart = existingItem
         ? state.cart.map(item => item.id === action.payload.id
-          ? { ...item, quantity: item.quantity + 1 }
+          ? { ...item, quantity: Math.min(10, item.quantity + 1) }
           : item)
         : [...state.cart, { ...action.payload, quantity: 1 }];
       return {
@@ -58,7 +58,7 @@ function appReducer(state, action) {
       return {
         ...state,
         cart: state.cart.map(item => item.id === action.payload.id
-          ? { ...item, quantity: action.payload.quantity }
+          ? { ...item, quantity: Math.max(1, Math.min(10, action.payload.quantity)) }
           : item)
       };
     case 'TOGGLE_WISHLIST': {
