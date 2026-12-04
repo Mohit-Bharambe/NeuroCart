@@ -12,15 +12,15 @@ function normalize(value) {
 
 function extractMaxPriceCents(query) {
   const text = String(query || '').toLowerCase();
-  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+)/)
-    || text.match(/₹\\s*([\\d,]+)/);
+  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/)
+    || text.match(/₹\s*([\d,]+)/);
   if (!match) return null;
   const rupees = Number(match[1].replace(/,/g, ''));
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
 function rankProducts(products, query) {
-  const terms = normalize(query).split(/\\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum'].includes(term));
+  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum'].includes(term));
   const maxPriceCents = extractMaxPriceCents(query);
   return products.map((product) => {
     const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
