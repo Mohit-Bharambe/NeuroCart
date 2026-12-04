@@ -4,6 +4,7 @@ import { Product } from '../models/Product.js';
 import { DeliveryOption } from '../models/DeliveryOption.js';
 import { CartItem } from '../models/CartItem.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sequelize } from '../models/index.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -34,41 +35,59 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const cartItems = await CartItem.findAll({
-      where: { userId: req.user.id }
-    });
+    const order = await sequelize.transaction(async (transaction) => {
+      const cartItems = await CartItem.findAll({
+        where: { userId: req.user.id },
+        transaction
+      });
 
-    if (cartItems.length === 0) {
-      return res.status(400).json({ error: 'Cart is empty' });
-    }
-
-    let totalCostCents = 0;
-    const products = await Promise.all(cartItems.map(async (item) => {
-      const product = await Product.findByPk(item.productId);
-      const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId);
-      if (!product || !deliveryOption) {
-        throw new Error('A cart item references an unavailable product or delivery option');
+      if (cartItems.length === 0) {
+        const error = new Error('Cart is empty');
+        error.status = 400;
+        throw error;
       }
 
-      totalCostCents += (product.priceCents * item.quantity) + deliveryOption.priceCents;
-      return {
-        productId: item.productId,
-        quantity: item.quantity,
-        estimatedDeliveryTimeMs: Date.now() + deliveryOption.deliveryDays * 24 * 60 * 60 * 1000
-      };
-    }));
+      let totalCostCents = 0;
+      const products = await Promise.all(cartItems.map(async (item) => {
+        const product = await Product.findByPk(item.productId, { transaction });
+        const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId, { transaction });
+        if (!product || !deliveryOption) {
+          const error = new Error('A cart item references an unavailable product or delivery option');
+          error.status = 400;
+          throw error;
+        }
 
-    totalCostCents = Math.round(totalCostCents * 1.1);
-    const order = await Order.create({
-      userId: req.user.id,
-      orderTimeMs: Date.now(),
-      totalCostCents,
-      products
+        totalCostCents += (product.priceCents * item.quantity) + deliveryOption.priceCents;
+        return {
+          productId: item.productId,
+          quantity: item.quantity,
+          estimatedDeliveryTimeMs: Date.now() + deliveryOption.deliveryDays * 24 * 60 * 60 * 1000
+        };
+      }));
+
+      totalCostCents = Math.round(totalCostCents * 1.1);
+      const createdOrder = await Order.create({
+        userId: req.user.id,
+        paymentStatus: 'simulated_success',
+        orderTimeMs: Date.now(),
+        totalCostCents,
+        products
+      }, { transaction });
+
+      await CartItem.destroy({
+        where: { userId: req.user.id },
+        transaction
+      });
+
+      return createdOrder;
     });
 
-    await CartItem.destroy({ where: { userId: req.user.id } });
-    return res.status(201).json(order);
+    return res.status(201).json({
+      ...order.toJSON(),
+      payment: { provider: 'simulation', status: 'success' }
+    });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
     return next(error);
   }
 });
