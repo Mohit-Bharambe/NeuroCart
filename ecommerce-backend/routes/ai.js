@@ -38,7 +38,7 @@ function rankProducts(products, query) {
     }, 0);
     return { product, score };
   }).filter((item) => item.score > 0 && (maxPriceCents === null || item.product.priceCents <= maxPriceCents))
-    .sort((a, b) => b.score - a.score || (preferCheaper ? a.product.priceCents - b.product.priceCents : a.product.priceCents - b.product.priceCents))
+    .sort((a, b) => b.score - a.score || (preferCheaper ? a.product.priceCents - b.product.priceCents : 0))
     .slice(0, 4).map((item) => item.product);
 }
 
