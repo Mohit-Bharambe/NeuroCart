@@ -119,47 +119,42 @@ export const AIChatbot = () => {
               {msg.products && msg.products.length > 0 && (
                 <div className="mt-3 w-full max-w-[320px] space-y-2">
                   {msg.products.map(p => (
-                    <Link
-                      key={p.id}
-                      to={`/product/${p.id}`}
-                      onClick={() => setIsOpen(false)}
-                      className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md group"
-                    >
-                      <img
-                        src={p.image}
-                        className="h-16 w-16 shrink-0 rounded-lg bg-gray-100 object-cover"
-                        alt={p.name}
-                        loading="lazy"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <h4 className="line-clamp-2 text-xs font-semibold leading-5 text-gray-900 group-hover:text-accent">{p.name}</h4>
-                        <div className="mt-1 flex items-center gap-2">
-                          <p className="text-sm font-bold text-accent">
-                            {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(p.price) || 0)}
-                          </p>
-                          {p.rating?.stars != null && (
-                            <span className="text-[10px] text-amber-600">★ {p.rating.stars}</span>
-                          )}
+                    <div key={p.id} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-all hover:border-accent/40 hover:shadow-md">
+                      <Link
+                        to={`/product/${p.id}`}
+                        onClick={() => setIsOpen(false)}
+                        className="flex min-w-0 flex-1 items-center gap-3 group"
+                      >
+                        <img
+                          src={p.image}
+                          className="h-16 w-16 shrink-0 rounded-lg bg-gray-100 object-cover"
+                          alt={p.name}
+                          loading="lazy"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h4 className="line-clamp-2 text-xs font-semibold leading-5 text-gray-900 group-hover:text-accent">{p.name}</h4>
+                          <div className="mt-1 flex items-center gap-2">
+                            <p className="text-sm font-bold text-accent">
+                              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(p.price) || 0)}
+                            </p>
+                            {p.rating?.stars != null && (
+                              <span className="text-[10px] text-amber-600">★ {p.rating.stars}</span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[10px] font-semibold text-gray-500 group-hover:text-accent">View details</p>
                         </div>
-                        <div className="mt-2 flex items-center gap-3">
-                          <span className="text-[10px] font-semibold text-gray-500 group-hover:text-accent">View details</span>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              handleAddRecommendation(p);
-                            }}
-                            disabled={addingProductId !== null}
-                            className="inline-flex items-center gap-1 rounded-full bg-gray-900 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
-                            aria-label={`Add ${p.name} to cart`}
-                          >
-                            {addingProductId === p.id ? <Check className="h-3 w-3" /> : <ShoppingCart className="h-3 w-3" />}
-                            {addingProductId === p.id ? 'Added' : 'Add to cart'}
-                          </button>
-                        </div>
-                      </div>
-                    </Link>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleAddRecommendation(p)}
+                        disabled={addingProductId !== null}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-900 px-2.5 py-2 text-[10px] font-semibold text-white transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
+                        aria-label={`Add ${p.name} to cart`}
+                      >
+                        {addingProductId === p.id ? <Check className="h-3 w-3" /> : <ShoppingCart className="h-3 w-3" />}
+                        {addingProductId === p.id ? 'Added' : 'Add'}
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
