@@ -40,8 +40,8 @@ test('authentication middleware accepts a valid signed token', () => {
 test('authentication middleware rejects a tampered token', () => {
   const token = signToken('user-123');
   const tokenParts = token.split('.');
-  const lastChar = tokenParts[2].slice(-1);
-  tokenParts[2] = tokenParts[2].slice(0, -1) + (lastChar === 'A' ? 'B' : 'A');
+  const firstChar = tokenParts[2][0];
+  tokenParts[2] = (firstChar === 'A' ? 'B' : 'A') + tokenParts[2].slice(1);
   const tamperedToken = tokenParts.join('.');
   const req = { headers: { authorization: 'Bearer ' + tamperedToken } };
   let statusCode;
