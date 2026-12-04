@@ -20,7 +20,7 @@ function extractMaxPriceCents(query) {
 }
 
 function resolveContextQuery(message, history) {
-  const followUp = /\\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\\b/i.test(message);
+  const followUp = /\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\b/i.test(message);
   if (!followUp) return message;
   const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
   return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
@@ -29,7 +29,7 @@ function resolveContextQuery(message, history) {
 function rankProducts(products, query) {
   const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum', 'cheaper', 'options', 'show', 'more'].includes(term));
   const maxPriceCents = extractMaxPriceCents(query);
-  const preferCheaper = /\\b(cheaper|less expensive|lower price)\\b/i.test(query);
+  const preferCheaper = /\b(cheaper|less expensive|lower price)\b/i.test(query);
   return products.map((product) => {
     const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
     const score = terms.reduce((total, term) => {
