@@ -7,7 +7,6 @@ process.env.JWT_SECRET = 'neurocart-integration-test-secret';
 const [
   { default: app },
   { sequelize },
-  { User },
   { Product },
   { DeliveryOption },
   { CartItem },
@@ -15,7 +14,6 @@ const [
 ] = await Promise.all([
   import('../server.js'),
   import('../models/index.js'),
-  import('../models/User.js'),
   import('../models/Product.js'),
   import('../models/DeliveryOption.js'),
   import('../models/CartItem.js'),
@@ -107,6 +105,11 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     token: second.token,
     method: 'DELETE'
   })).status, 204);
+  assert.equal((await request(`/api/cart-items/${product.id}`, {
+    token: second.token,
+    method: 'DELETE'
+  })).status, 404);
+  assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 1);
 
   const address = {
     fullName: 'Test User',
