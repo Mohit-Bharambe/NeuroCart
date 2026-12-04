@@ -9,7 +9,7 @@ export const Login = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const { dispatch } = useAppContext();
+  const { state, dispatch } = useAppContext();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -19,6 +19,11 @@ export const Login = () => {
     try {
       const data = await api.login(email, password);
       dispatch({ type: 'LOGIN', payload: data });
+      localStorage.setItem('token', data.token);
+      for (const item of state.cart) {
+        await api.addCartItem(item.productId || item.id, Math.min(item.quantity || 1, 10));
+      }
+      dispatch({ type: 'SET_CART', payload: await api.getCart() });
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed. Please check your credentials.');
