@@ -123,17 +123,11 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   })).status, 400);
   assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 1);
 
-  const originalFindByPk = Product.findByPk;
-  Product.findByPk = async (id, ...args) => {
-    if (id === product.id) return null;
-    return originalFindByPk.call(Product, id, ...args);
-  };
   const rejectedOrder = await request('/api/orders', {
     token: first.token,
     method: 'POST',
-    body: { shippingAddress: address, couponCode: 'NEURO20' }
+    body: { shippingAddress: { ...address, city: ' ' }, couponCode: 'NEURO20' }
   });
-  Product.findByPk = originalFindByPk;
   assert.equal(rejectedOrder.status, 400);
   assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 1);
   assert.equal(await Order.count({ where: { userId: first.user.id } }), 0);
