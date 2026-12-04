@@ -79,8 +79,13 @@ export const api = {
     return results;
   },
 
-  submitOrder: async () => {
-    const response = await axios.post('/api/orders');
+  getPaymentSummary: async () => {
+    const response = await axios.get('/api/payment-summary');
+    return response.data;
+  },
+
+  submitOrder: async (orderData) => {
+    const response = await axios.post('/api/orders', orderData);
     return response.data;
   },
 
