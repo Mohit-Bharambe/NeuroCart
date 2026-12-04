@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { DataTypes } from 'sequelize';
 import { sequelize } from './models/index.js';
 import productRoutes from './routes/products.js';
 import deliveryOptionRoutes from './routes/deliveryOptions.js';
@@ -39,7 +40,6 @@ app.use(cors({
   }
 }));
 app.use(express.json({ limit: '1mb' }));
-
 app.use('/images', express.static(path.join(__dirname, 'images')));
 
 app.use('/api/products', productRoutes);
@@ -50,33 +50,24 @@ app.use('/api/reset', resetRoutes);
 app.use('/api/payment-summary', paymentSummaryRoutes);
 app.use('/api/auth', authRoutes);
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
-});
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 /* eslint-disable no-unused-vars */
 app.use((err, req, res, next) => {
   console.error(err.stack || err);
   res.status(500).json({
-    error: process.env.NODE_ENV === 'production'
-      ? 'Something went wrong'
-      : err.message
+    error: process.env.NODE_ENV === 'production' ? 'Something went wrong' : err.message
   });
 });
 /* eslint-enable no-unused-vars */
 
 async function ensureOwnershipColumns() {
   const queryInterface = sequelize.getQueryInterface();
-  const migrations = [
-    ['CartItems', 'userId'],
-    ['Orders', 'userId']
-  ];
-
-  for (const [tableName, columnName] of migrations) {
+  for (const tableName of ['CartItems', 'Orders']) {
     const columns = await queryInterface.describeTable(tableName);
-    if (!columns[columnName]) {
-      await queryInterface.addColumn(tableName, columnName, {
-        type: sequelize.Sequelize.UUID,
+    if (!columns.userId) {
+      await queryInterface.addColumn(tableName, 'userId', {
+        type: DataTypes.UUID,
         allowNull: true,
         references: { model: 'Users', key: 'id' },
         onUpdate: 'CASCADE',
@@ -86,7 +77,7 @@ async function ensureOwnershipColumns() {
   }
 }
 
-const startServer = async () => {
+async function startServer() {
   try {
     if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
       throw new Error('JWT_SECRET must be configured in production');
@@ -95,8 +86,7 @@ const startServer = async () => {
     await sequelize.sync();
     await ensureOwnershipColumns();
 
-    const productCount = await Product.count();
-    if (productCount === 0) {
+    if (await Product.count() === 0) {
       const timestamp = Date.now();
       const withTimestamps = (records) => records.map((record, index) => ({
         ...record,
@@ -111,13 +101,11 @@ const startServer = async () => {
       console.log('Default catalog and delivery data added to the database.');
     }
 
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
-    });
+    app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
   } catch (error) {
     console.error('Server failed to start:', error);
     process.exitCode = 1;
   }
-};
+}
 
 startServer();
