@@ -3,6 +3,7 @@ import { Heart, ShoppingBag, Star } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { useToast } from './Toast';
 import { motion } from 'framer-motion';
+import { api } from '../services/api';
 
 export const ProductCard = ({ product }) => {
   const { state, dispatch } = useAppContext();
@@ -10,10 +11,19 @@ export const ProductCard = ({ product }) => {
   
   const isWishlisted = state.wishlist.some(item => item.id === product.id);
 
-  const handleAddToCart = (e) => {
+  const handleAddToCart = async (e) => {
     e.preventDefault();
-    dispatch({ type: 'ADD_TO_CART', payload: product });
-    addToast(`${product.name} added to cart!`, 'cart');
+    try {
+      if (state.token) {
+        await api.addCartItem(product.id, 1);
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        dispatch({ type: 'ADD_TO_CART', payload: product });
+      }
+      addToast(`${product.name} added to cart!`, 'cart');
+    } catch (error) {
+      addToast(error.response?.data?.error || 'Could not add this item to cart.', 'error');
+    }
   };
 
   const handleWishlist = (e) => {
