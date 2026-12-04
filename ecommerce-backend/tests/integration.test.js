@@ -9,14 +9,12 @@ const [
   { sequelize },
   { Product },
   { DeliveryOption },
-  { CartItem },
   { Order }
 ] = await Promise.all([
   import('../server.js'),
   import('../models/index.js'),
   import('../models/Product.js'),
   import('../models/DeliveryOption.js'),
-  import('../models/CartItem.js'),
   import('../models/Order.js')
 ]);
 
