@@ -18,23 +18,30 @@ import { defaultProducts } from './defaultData/defaultProducts.js';
 import { defaultDeliveryOptions } from './defaultData/defaultDeliveryOptions.js';
 import { defaultCart } from './defaultData/defaultCart.js';
 import { defaultOrders } from './defaultData/defaultOrders.js';
-import fs from 'fs';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Middleware
-app.use(cors({
-  origin: "*"
-}));
-app.use(express.json());
+const allowedOrigins = (process.env.CLIENT_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-// Serve images from the images folder
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || process.env.NODE_ENV !== 'production' ||
+        allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin is not allowed by CORS'));
+  }
+}));
+app.use(express.json({ limit: '1mb' }));
+
 app.use('/images', express.static(path.join(__dirname, 'images')));
 
-// Use routes
 app.use('/api/products', productRoutes);
 app.use('/api/delivery-options', deliveryOptionRoutes);
 app.use('/api/cart-items', cartItemRoutes);
@@ -43,64 +50,73 @@ app.use('/api/reset', resetRoutes);
 app.use('/api/payment-summary', paymentSummaryRoutes);
 app.use('/api/auth', authRoutes);
 
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
 
-
-// Error handling middleware
 /* eslint-disable no-unused-vars */
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  console.error(err.stack || err);
+  res.status(500).json({
+    error: process.env.NODE_ENV === 'production'
+      ? 'Something went wrong'
+      : err.message
+  });
 });
 /* eslint-enable no-unused-vars */
 
-// Start Server function to handle async initialization
+async function ensureOwnershipColumns() {
+  const queryInterface = sequelize.getQueryInterface();
+  const migrations = [
+    ['CartItems', 'userId'],
+    ['Orders', 'userId']
+  ];
+
+  for (const [tableName, columnName] of migrations) {
+    const columns = await queryInterface.describeTable(tableName);
+    if (!columns[columnName]) {
+      await queryInterface.addColumn(tableName, columnName, {
+        type: sequelize.Sequelize.UUID,
+        allowNull: true,
+        references: { model: 'Users', key: 'id' },
+        onUpdate: 'CASCADE',
+        onDelete: 'SET NULL'
+      });
+    }
+  }
+}
+
 const startServer = async () => {
   try {
-    // Sync database and load default data if none exist
+    if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET must be configured in production');
+    }
+
     await sequelize.sync();
+    await ensureOwnershipColumns();
 
     const productCount = await Product.count();
     if (productCount === 0) {
       const timestamp = Date.now();
-
-      const productsWithTimestamps = defaultProducts.map((product, index) => ({
-        ...product,
+      const withTimestamps = (records) => records.map((record, index) => ({
+        ...record,
         createdAt: new Date(timestamp + index),
         updatedAt: new Date(timestamp + index)
       }));
 
-      const deliveryOptionsWithTimestamps = defaultDeliveryOptions.map((option, index) => ({
-        ...option,
-        createdAt: new Date(timestamp + index),
-        updatedAt: new Date(timestamp + index)
-      }));
-
-      const cartItemsWithTimestamps = defaultCart.map((item, index) => ({
-        ...item,
-        createdAt: new Date(timestamp + index),
-        updatedAt: new Date(timestamp + index)
-      }));
-
-      const ordersWithTimestamps = defaultOrders.map((order, index) => ({
-        ...order,
-        createdAt: new Date(timestamp + index),
-        updatedAt: new Date(timestamp + index)
-      }));
-
-      await Product.bulkCreate(productsWithTimestamps);
-      await DeliveryOption.bulkCreate(deliveryOptionsWithTimestamps);
-      await CartItem.bulkCreate(cartItemsWithTimestamps);
-      await Order.bulkCreate(ordersWithTimestamps);
-
-      console.log('Default data added to the database.');
+      await Product.bulkCreate(withTimestamps(defaultProducts));
+      await DeliveryOption.bulkCreate(withTimestamps(defaultDeliveryOptions));
+      await CartItem.bulkCreate(withTimestamps(defaultCart));
+      await Order.bulkCreate(withTimestamps(defaultOrders));
+      console.log('Default catalog and delivery data added to the database.');
     }
 
-    // Start server
     app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
     });
   } catch (error) {
-    console.error("Server failed to start:", error);
+    console.error('Server failed to start:', error);
+    process.exitCode = 1;
   }
 };
 
