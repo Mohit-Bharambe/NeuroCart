@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle } from 'lucide-react';
 import { api } from '../services/api';
+import { simulateAIRecommendation } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
 import { useToast } from './Toast';
@@ -49,7 +50,7 @@ export const AIChatbot = () => {
             name: product.name,
             image: product.image,
             price: Number(product.price) || 0,
-            rating: product.rating?.stars ?? 0
+            rating: typeof product.rating === 'number' ? product.rating : product.rating?.stars ?? 0
           }
         });
       }
@@ -72,11 +73,22 @@ export const AIChatbot = () => {
 
     try {
       const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
-      const aiResponse = await api.chatWithAI(userQuery, history);
-      setMessages(prev => [...prev, { 
-        role: 'ai', 
-        text: aiResponse.response,
-        products: aiResponse.products 
+      let aiResponse;
+      let usedCatalogFallback = false;
+      try {
+        aiResponse = await api.chatWithAI(userQuery, history);
+      } catch (apiError) {
+        // Keep shopping recommendations usable if the deployed backend has not
+        // received the AI route yet or the AI service is temporarily unavailable.
+        aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
+        usedCatalogFallback = true;
+      }
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        text: usedCatalogFallback
+          ? `The AI service is temporarily unavailable, so here are catalog-based matches. ${aiResponse.response}`
+          : aiResponse.response,
+        products: aiResponse.products
       }]);
     } catch (e) {
       setMessages(prev => [...prev, { role: 'ai', text: e.response?.data?.error || "Sorry, I'm having trouble thinking right now." }]);
