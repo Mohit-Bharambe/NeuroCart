@@ -29,15 +29,22 @@ if (isUsingRDS) {
     logging: false
   });
 
-  // Save database to file after write operations.
-  sequelize.addHook('afterCreate', saveDatabaseToFile);
-  sequelize.addHook('afterDestroy', saveDatabaseToFile);
-  sequelize.addHook('afterUpdate', saveDatabaseToFile);
-  sequelize.addHook('afterSave', saveDatabaseToFile);
-  sequelize.addHook('afterUpsert', saveDatabaseToFile);
-  sequelize.addHook('afterBulkCreate', saveDatabaseToFile);
-  sequelize.addHook('afterBulkDestroy', saveDatabaseToFile);
-  sequelize.addHook('afterBulkUpdate', saveDatabaseToFile);
+  // Export sql.js only outside transactions. Exporting the database during a
+  // transaction can invalidate the transaction connection before COMMIT.
+  const persistOutsideTransaction = async (...args) => {
+    const options = args[args.length - 1];
+    if (options?.transaction) return;
+    await saveDatabaseToFile();
+  };
+
+  sequelize.addHook('afterCreate', persistOutsideTransaction);
+  sequelize.addHook('afterDestroy', persistOutsideTransaction);
+  sequelize.addHook('afterUpdate', persistOutsideTransaction);
+  sequelize.addHook('afterSave', persistOutsideTransaction);
+  sequelize.addHook('afterUpsert', persistOutsideTransaction);
+  sequelize.addHook('afterBulkCreate', persistOutsideTransaction);
+  sequelize.addHook('afterBulkDestroy', persistOutsideTransaction);
+  sequelize.addHook('afterBulkUpdate', persistOutsideTransaction);
 }
 
 export async function saveDatabaseToFile() {
