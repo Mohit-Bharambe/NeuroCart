@@ -11,41 +11,29 @@ import { defaultOrders } from '../defaultData/defaultOrders.js';
 
 const router = express.Router();
 
-router.post('/', async (req, res) => {
-  await sequelize.sync({ force: true });
+router.post('/', async (req, res, next) => {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ error: 'Not found' });
+  }
 
-  const timestamp = Date.now();
+  try {
+    await sequelize.sync({ force: true });
+    const timestamp = Date.now();
+    const withTimestamps = (records) => records.map((record, index) => ({
+      ...record,
+      createdAt: new Date(timestamp + index),
+      updatedAt: new Date(timestamp + index)
+    }));
 
-  const productsWithTimestamps = defaultProducts.map((product, index) => ({
-    ...product,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
+    await Product.bulkCreate(withTimestamps(defaultProducts));
+    await DeliveryOption.bulkCreate(withTimestamps(defaultDeliveryOptions));
+    await CartItem.bulkCreate(withTimestamps(defaultCart));
+    await Order.bulkCreate(withTimestamps(defaultOrders));
 
-  const deliveryOptionsWithTimestamps = defaultDeliveryOptions.map((option, index) => ({
-    ...option,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
-
-  const cartItemsWithTimestamps = defaultCart.map((item, index) => ({
-    ...item,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
-
-  const ordersWithTimestamps = defaultOrders.map((order, index) => ({
-    ...order,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
-
-  await Product.bulkCreate(productsWithTimestamps);
-  await DeliveryOption.bulkCreate(deliveryOptionsWithTimestamps);
-  await CartItem.bulkCreate(cartItemsWithTimestamps);
-  await Order.bulkCreate(ordersWithTimestamps);
-
-  res.status(204).send();
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
+  }
 });
 
 export default router;
