@@ -25,7 +25,7 @@ export const AIChatbot = () => {
   }, [messages, isTyping, isOpen]);
 
   const handleSend = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || isTyping) return;
 
     const userQuery = input.trim();
     setMessages(prev => [...prev, { role: 'user', text: userQuery }]);
@@ -59,7 +59,7 @@ export const AIChatbot = () => {
       </button>
 
       {/* Chat Window */}
-      <div className={`fixed bottom-6 right-6 w-[380px] h-[550px] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
+      <div className={`fixed bottom-6 right-6 w-[calc(100vw-2rem)] max-w-[380px] h-[min(550px,calc(100dvh-2rem))] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
         {/* Header */}
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-t-2xl flex justify-between items-center shrink-0 shadow-md">
           <div className="flex items-center gap-3">
@@ -86,13 +86,31 @@ export const AIChatbot = () => {
               
               {/* Product Recommendations */}
               {msg.products && msg.products.length > 0 && (
-                <div className="mt-3 w-[90%] space-y-2">
+                <div className="mt-3 w-full max-w-[320px] space-y-2">
                   {msg.products.map(p => (
-                    <Link key={p.id} to={`/product/${p.id}`} onClick={() => setIsOpen(false)} className="flex items-center gap-3 bg-white p-2 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all group">
-                      <img src={p.image} className="w-12 h-12 rounded-lg object-cover" alt={p.name}/>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-900 truncate group-hover:text-accent">{p.name}</h4>
-                        <p className="text-xs font-medium text-accent">₹{p.price}</p>
+                    <Link
+                      key={p.id}
+                      to={`/product/${p.id}`}
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md group"
+                    >
+                      <img
+                        src={p.image}
+                        className="h-16 w-16 shrink-0 rounded-lg bg-gray-100 object-cover"
+                        alt={p.name}
+                        loading="lazy"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h4 className="line-clamp-2 text-xs font-semibold leading-5 text-gray-900 group-hover:text-accent">{p.name}</h4>
+                        <div className="mt-1 flex items-center gap-2">
+                          <p className="text-sm font-bold text-accent">
+                            {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(p.price) || 0)}
+                          </p>
+                          {p.rating?.stars != null && (
+                            <span className="text-[10px] text-amber-600">★ {p.rating.stars}</span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[10px] font-semibold text-gray-500 group-hover:text-accent">View product →</p>
                       </div>
                     </Link>
                   ))}
