@@ -92,7 +92,7 @@ async function ensureOwnershipColumns() {
   }
 }
 
-async function startServer() {
+export async function startServer() {
   try {
     if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
       throw new Error('JWT_SECRET must be configured in production');
@@ -101,7 +101,8 @@ async function startServer() {
     await sequelize.sync();
     await ensureOwnershipColumns();
 
-    if (await Product.count() === 0) {
+    const shouldSeedDemoData = await Product.count() === 0;
+    if (shouldSeedDemoData) {
       const timestamp = Date.now();
       const withTimestamps = (records) => records.map((record, index) => ({
         ...record,
@@ -110,13 +111,32 @@ async function startServer() {
       }));
 
       await Product.bulkCreate(withTimestamps(defaultProducts));
-      await DeliveryOption.bulkCreate(withTimestamps(defaultDeliveryOptions));
-      await CartItem.bulkCreate(withTimestamps(defaultCart));
-      await Order.bulkCreate(withTimestamps(defaultOrders));
-      console.log('Default catalog and delivery data added to the database.');
+      console.log('Default product catalog added to the database.');
     }
 
-    app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
+    if (await DeliveryOption.count() === 0) {
+      const timestamp = Date.now();
+      const withTimestamps = (records) => records.map((record, index) => ({
+        ...record,
+        createdAt: new Date(timestamp + index),
+        updatedAt: new Date(timestamp + index)
+      }));
+      await DeliveryOption.bulkCreate(withTimestamps(defaultDeliveryOptions));
+      console.log('Default delivery options added to the database.');
+    }
+
+    if (shouldSeedDemoData) {
+      const timestamp = Date.now();
+      const withTimestamps = (records) => records.map((record, index) => ({
+        ...record,
+        createdAt: new Date(timestamp + index),
+        updatedAt: new Date(timestamp + index)
+      }));
+      await CartItem.bulkCreate(withTimestamps(defaultCart));
+      await Order.bulkCreate(withTimestamps(defaultOrders));
+    }
+
+    return app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
   } catch (error) {
     console.error('Server failed to start:', error);
     process.exitCode = 1;
