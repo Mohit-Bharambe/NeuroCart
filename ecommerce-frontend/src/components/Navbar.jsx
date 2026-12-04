@@ -64,6 +64,7 @@ export const Navbar = () => {
         <div className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2">
           <NavLink to="/" className={navLinkClass} end>Home</NavLink>
           <NavLink to="/shop" className={navLinkClass}>Shop</NavLink>
+          {state.user && <NavLink to="/orders" className={navLinkClass}>Orders</NavLink>}
         </div>
 
         <div className="flex items-center space-x-2 md:space-x-4">
@@ -203,6 +204,7 @@ export const Navbar = () => {
               <div className="flex-1 p-6 space-y-5">
                 <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Home</Link>
                 <Link to="/shop" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Shop</Link>
+                {state.user && <Link to="/orders" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">My Orders</Link>}
                 {state.user ? (
                   <div className="pt-6 border-t border-gray-100">
                     <p className="text-sm text-gray-500 mb-2">Account</p>
