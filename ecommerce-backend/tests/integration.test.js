@@ -66,6 +66,14 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   });
   await DeliveryOption.create({ id: '1', deliveryDays: 3, priceCents: 500 });
 
+  const greetingResponse = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Hi' }
+  });
+  assert.equal(greetingResponse.status, 200);
+  assert.match(greetingResponse.body.response, /what are you shopping for/i);
+  assert.deepEqual(greetingResponse.body.products, []);
+
   process.env.AI_API_KEY = '';
   process.env.AI_MODEL = '';
   const aiFallback = await request('/api/ai/chat', {
