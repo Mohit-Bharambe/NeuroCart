@@ -75,6 +75,15 @@ async function ensureOwnershipColumns() {
       });
     }
   }
+
+  const orderColumns = await queryInterface.describeTable('Orders');
+  if (!orderColumns.paymentStatus) {
+    await queryInterface.addColumn('Orders', 'paymentStatus', {
+      type: DataTypes.STRING,
+      allowNull: false,
+      defaultValue: 'simulated_success'
+    });
+  }
 }
 
 async function startServer() {
