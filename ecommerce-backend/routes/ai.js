@@ -19,9 +19,17 @@ function extractMaxPriceCents(query) {
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
+function resolveContextQuery(message, history) {
+  const followUp = /\\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\\b/i.test(message);
+  if (!followUp) return message;
+  const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
+  return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
+}
+
 function rankProducts(products, query) {
-  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum'].includes(term));
+  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum', 'cheaper', 'options', 'show', 'more'].includes(term));
   const maxPriceCents = extractMaxPriceCents(query);
+  const preferCheaper = /\\b(cheaper|less expensive|lower price)\\b/i.test(query);
   return products.map((product) => {
     const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
     const score = terms.reduce((total, term) => {
@@ -30,7 +38,7 @@ function rankProducts(products, query) {
     }, 0);
     return { product, score };
   }).filter((item) => item.score > 0 && (maxPriceCents === null || item.product.priceCents <= maxPriceCents))
-    .sort((a, b) => b.score - a.score || a.product.priceCents - b.product.priceCents)
+    .sort((a, b) => b.score - a.score || (preferCheaper ? a.product.priceCents - b.product.priceCents : a.product.priceCents - b.product.priceCents))
     .slice(0, 4).map((item) => item.product);
 }
 
@@ -80,12 +88,13 @@ router.post('/chat', async (req, res, next) => {
     if (!message || message.length > MAX_MESSAGE_LENGTH) return res.status(400).json({ error: 'Message must be between 1 and ' + MAX_MESSAGE_LENGTH + ' characters' });
     const history = Array.isArray(req.body.history) ? req.body.history.slice(-MAX_HISTORY_MESSAGES).filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string' && item.content.length <= MAX_MESSAGE_LENGTH).map((item) => ({ role: item.role, content: item.content })) : [];
     const catalog = await Product.findAll({ limit: MAX_CATALOG_ITEMS });
+    const contextualMessage = resolveContextQuery(message, history);
     let result;
-    try { result = await generateWithProvider(message, history, catalog); }
+    try { result = await generateWithProvider(contextualMessage, history, catalog); }
     catch (providerError) { console.error('AI provider request failed:', providerError.message); return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.' }); }
     if (!result) {
-      const matches = rankProducts(catalog, message);
-      const maxPriceCents = extractMaxPriceCents(message);
+      const matches = rankProducts(catalog, contextualMessage);
+      const maxPriceCents = extractMaxPriceCents(contextualMessage);
       result = {
         response: matches.length
           ? 'Here are a few products from our catalog that may match what you are looking for.'
