@@ -107,7 +107,7 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     }
   });
   assert.equal(contextualResults.status, 200);
-  assert.ok(contextualResults.body.products.length > 0);
+  assert.ok(contextualResults.body.products.length > 0, JSON.stringify(contextualResults.body));
   assert.ok(contextualResults.body.products.every((item) => item.keywords.includes('running shoes')));
 
   const noBudgetResults = await request('/api/ai/chat', {
