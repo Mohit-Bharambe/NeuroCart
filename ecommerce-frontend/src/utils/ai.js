@@ -29,6 +29,16 @@ function parseQuery(text, products) {
 
 // Simulates an LLM recommendation call
 export const simulateAIRecommendation = async (query, userContext = {}) => {
+  const normalizedQuery = String(query || '').trim().toLowerCase();
+  const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\s]*$/i.test(normalizedQuery);
+  if (isGreeting) {
+    return {
+      response: 'Hi! 👋 I can help you find products by category, budget, or product name. For example, try “Show me sports products under ₹2000”. What are you shopping for?',
+      products: [],
+      filtersApplied: { greeting: true }
+    };
+  }
+
   const products = await api.getProducts();
 
   return new Promise((resolve) => {
