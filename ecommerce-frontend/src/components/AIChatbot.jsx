@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, X, Send, Sparkles } from 'lucide-react';
+import { Bot, X, Send, Sparkles, ShoppingCart, Check } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
+import { useToast } from './Toast';
 
 export const AIChatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { state } = useAppContext();
+  const { state, dispatch } = useAppContext();
+  const { addToast } = useToast();
+  const [addingProductId, setAddingProductId] = useState(null);
   const [messages, setMessages] = useState([
     { 
       role: 'ai', 
@@ -23,6 +26,34 @@ export const AIChatbot = () => {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping, isOpen]);
+
+  const handleAddRecommendation = async (product) => {
+    if (addingProductId) return;
+    setAddingProductId(product.id);
+    try {
+      if (state.token) {
+        await api.addCartItem(product.id, 1);
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        dispatch({
+          type: 'ADD_TO_CART',
+          payload: {
+            id: product.id,
+            productId: product.id,
+            name: product.name,
+            image: product.image,
+            price: Number(product.price) || 0,
+            rating: product.rating?.stars ?? 0
+          }
+        });
+      }
+      addToast(`${product.name} added to cart!`, 'cart');
+    } catch (error) {
+      addToast(error.response?.data?.error || 'Could not add this product to your cart.', 'error');
+    } finally {
+      setAddingProductId(null);
+    }
+  };
 
   const handleSend = async () => {
     if (!input.trim() || isTyping) return;
@@ -110,7 +141,23 @@ export const AIChatbot = () => {
                             <span className="text-[10px] text-amber-600">★ {p.rating.stars}</span>
                           )}
                         </div>
-                        <p className="mt-1 text-[10px] font-semibold text-gray-500 group-hover:text-accent">View product →</p>
+                        <div className="mt-2 flex items-center gap-3">
+                          <span className="text-[10px] font-semibold text-gray-500 group-hover:text-accent">View details</span>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              handleAddRecommendation(p);
+                            }}
+                            disabled={addingProductId !== null}
+                            className="inline-flex items-center gap-1 rounded-full bg-gray-900 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
+                            aria-label={`Add ${p.name} to cart`}
+                          >
+                            {addingProductId === p.id ? <Check className="h-3 w-3" /> : <ShoppingCart className="h-3 w-3" />}
+                            {addingProductId === p.id ? 'Added' : 'Add to cart'}
+                          </button>
+                        </div>
                       </div>
                     </Link>
                   ))}
