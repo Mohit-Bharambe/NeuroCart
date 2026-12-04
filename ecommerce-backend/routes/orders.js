@@ -4,7 +4,7 @@ import { Product } from '../models/Product.js';
 import { DeliveryOption } from '../models/DeliveryOption.js';
 import { CartItem } from '../models/CartItem.js';
 import { requireAuth } from '../middleware/auth.js';
-import { sequelize } from '../models/index.js';
+import { sequelize, saveDatabaseToFile } from '../models/index.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -100,6 +100,10 @@ router.post('/', async (req, res, next) => {
 
       return createdOrder;
     });
+
+    if (sequelize.getDialect() === 'sqlite') {
+      await saveDatabaseToFile();
+    }
 
     return res.status(201).json({
       ...order.toJSON(),
