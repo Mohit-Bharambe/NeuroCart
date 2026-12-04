@@ -36,6 +36,11 @@ export const AIChatbot = () => {
         await api.addCartItem(product.id, 1);
         dispatch({ type: 'SET_CART', payload: await api.getCart() });
       } else {
+        const existingItem = state.cart.find((item) => item.id === product.id);
+        if (existingItem && existingItem.quantity >= 10) {
+          addToast('Maximum quantity per product is 10.', 'error');
+          return;
+        }
         dispatch({
           type: 'ADD_TO_CART',
           payload: {
