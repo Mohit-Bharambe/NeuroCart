@@ -7,11 +7,11 @@ const MAX_HISTORY_MESSAGES = 8;
 const MAX_CATALOG_ITEMS = 80;
 
 function normalize(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').trim();
+  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
 }
 
 function rankProducts(products, query) {
-  const terms = normalize(query).split(/\\s+/).filter((term) => term.length > 2);
+  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2);
   return products.map((product) => {
     const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
     const score = terms.reduce((total, term) => {
@@ -32,7 +32,7 @@ async function generateWithProvider(message, history, products) {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_MODEL;
   if (!apiKey || !model) return null;
-  const baseUrl = (process.env.AI_API_BASE_URL || 'https://api.openai.com/v1').replace(/\\/$/, '');
+  const baseUrl = (process.env.AI_API_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const catalog = products.map((product) => ({ id: product.id, name: product.name, price: product.priceCents / 100, keywords: product.keywords, rating: product.rating }));
   const response = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
@@ -52,7 +52,7 @@ async function generateWithProvider(message, history, products) {
   if (typeof content !== 'string') throw new Error('AI provider returned an invalid response');
   let parsed;
   try { parsed = JSON.parse(content); } catch {
-    const match = content.match(/\\{[\\s\\S]*\\}/);
+    const match = content.match(/\{[\s\S]*\}/);
     if (!match) throw new Error('AI provider response was not valid JSON');
     parsed = JSON.parse(match[0]);
   }
