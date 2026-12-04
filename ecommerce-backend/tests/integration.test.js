@@ -152,6 +152,29 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.equal(secondCart.body.length, 1);
   assert.equal(secondCart.body[0].quantity, 1);
 
+  // The cart accepts quantities up to 10 and rejects any operation above that limit.
+  assert.equal((await request('/api/cart-items', {
+    token: first.token,
+    method: 'POST',
+    body: { productId: product.id, quantity: 8 }
+  })).status, 201);
+  assert.equal((await request('/api/cart-items', {
+    token: first.token,
+    method: 'POST',
+    body: { productId: product.id, quantity: 1 }
+  })).status, 400);
+  assert.equal((await request(`/api/cart-items/${product.id}`, {
+    token: first.token,
+    method: 'PUT',
+    body: { quantity: 11 }
+  })).status, 400);
+  assert.equal((await request('/api/cart-items', { token: first.token })).body[0].quantity, 10);
+  assert.equal((await request(`/api/cart-items/${product.id}`, {
+    token: first.token,
+    method: 'PUT',
+    body: { quantity: 2 }
+  })).status, 200);
+
   assert.equal((await request(`/api/cart-items/${unownedProduct.id}`, {
     token: second.token,
     method: 'PUT',
