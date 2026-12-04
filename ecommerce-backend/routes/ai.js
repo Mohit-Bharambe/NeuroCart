@@ -10,8 +10,18 @@ function normalize(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
 }
 
+function extractMaxPriceCents(query) {
+  const text = String(query || '').toLowerCase();
+  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+)/)
+    || text.match(/₹\\s*([\\d,]+)/);
+  if (!match) return null;
+  const rupees = Number(match[1].replace(/,/g, ''));
+  return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
+}
+
 function rankProducts(products, query) {
-  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2);
+  const terms = normalize(query).split(/\\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum'].includes(term));
+  const maxPriceCents = extractMaxPriceCents(query);
   return products.map((product) => {
     const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
     const score = terms.reduce((total, term) => {
@@ -19,7 +29,7 @@ function rankProducts(products, query) {
       return total + (searchable.includes(term) ? 1 : 0);
     }, 0);
     return { product, score };
-  }).filter((item) => item.score > 0)
+  }).filter((item) => item.score > 0 && (maxPriceCents === null || item.product.priceCents <= maxPriceCents))
     .sort((a, b) => b.score - a.score || a.product.priceCents - b.product.priceCents)
     .slice(0, 4).map((item) => item.product);
 }
@@ -73,7 +83,15 @@ router.post('/chat', async (req, res, next) => {
     catch (providerError) { console.error('AI provider request failed:', providerError.message); return res.status(502).json({ error: 'The AI assistant is temporarily unavailable. Please try again shortly.' }); }
     if (!result) {
       const matches = rankProducts(catalog, message);
-      result = { response: matches.length ? 'Here are a few products from our catalog that may match what you are looking for.' : 'I can help you explore our catalog. Tell me a product name, category, or a few keywords you have in mind.', products: matches.map(toPublicProduct) };
+      const maxPriceCents = extractMaxPriceCents(message);
+      result = {
+        response: matches.length
+          ? 'Here are a few products from our catalog that may match what you are looking for.'
+          : maxPriceCents !== null
+            ? 'I could not find a matching product within that budget. Try increasing your budget or changing the product category.'
+            : 'I can help you explore our catalog. Tell me a product name, category, or a few keywords you have in mind.',
+        products: matches.map(toPublicProduct)
+      };
     }
     return res.json(result);
   } catch (error) { return next(error); }
