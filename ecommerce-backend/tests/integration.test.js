@@ -69,6 +69,13 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     keywords: ['test', 'integration']
   });
   await DeliveryOption.create({ id: '1', deliveryDays: 3, priceCents: 500 });
+  const unownedProduct = await Product.create({
+    name: 'Another Test Product',
+    image: 'images/another-test-product.png',
+    rating: { stars: 4, count: 3 },
+    priceCents: 1500,
+    keywords: ['test']
+  });
 
   assert.equal((await request('/api/cart-items')).status, 401);
 
@@ -91,11 +98,15 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.equal(secondCart.body.length, 1);
   assert.equal(secondCart.body[0].quantity, 1);
 
-  assert.equal((await request(`/api/cart-items/${product.id}`, {
+  assert.equal((await request(`/api/cart-items/${unownedProduct.id}`, {
     token: second.token,
     method: 'PUT',
     body: { quantity: 5 }
-  })).status, 200 === 404 ? 200 : 404);
+  })).status, 404);
+  assert.equal((await request(`/api/cart-items/${product.id}`, {
+    token: second.token,
+    method: 'DELETE'
+  })).status, 204);
 
   const address = {
     fullName: 'Test User',
@@ -133,7 +144,7 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.equal(successfulOrder.body.payment.status, 'success');
 
   assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 0);
-  assert.equal((await request('/api/cart-items', { token: second.token })).body.length, 1);
+  assert.equal((await request('/api/cart-items', { token: second.token })).body.length, 0);
 
   const otherUserOrder = await request(`/api/orders/${successfulOrder.body.id}`, {
     token: second.token
