@@ -17,17 +17,26 @@ export const Register = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    let data;
     try {
-      const data = await api.register(name, email, password);
-      dispatch({ type: 'LOGIN', payload: data });
-      localStorage.setItem('token', data.token);
+      data = await api.register(name, email, password);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Registration failed.');
+      setLoading(false);
+      return;
+    }
+
+    dispatch({ type: 'LOGIN', payload: data });
+    localStorage.setItem('token', data.token);
+
+    try {
       for (const item of state.cart) {
         await api.addCartItem(item.productId || item.id, Math.min(item.quantity || 1, 10));
       }
       dispatch({ type: 'SET_CART', payload: await api.getCart() });
       navigate('/');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed.');
+    } catch (syncError) {
+      setError('You are signed in, but some guest cart items could not be synced. Your account is active; please review your cart before checkout.');
     } finally {
       setLoading(false);
     }
