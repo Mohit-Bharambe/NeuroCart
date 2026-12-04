@@ -13,6 +13,11 @@ axios.interceptors.request.use((config) => {
 });
 
 export const api = {
+  chatWithAI: async (message, history = []) => {
+    const response = await axios.post('/api/ai/chat', { message, history });
+    return { ...response.data, products: (response.data.products || []).map(product => ({ ...product, image: product.image?.startsWith('http') ? product.image : `${BASE_URL}/${product.image}` })) };
+  },
+
   getProducts: async () => {
     const response = await axios.get('/api/products');
     return response.data.map(p => ({
