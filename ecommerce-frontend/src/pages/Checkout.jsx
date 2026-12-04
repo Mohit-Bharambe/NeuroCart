@@ -15,10 +15,33 @@ export const Checkout = () => {
   const [orderId, setOrderId] = useState('');
   const [orderTotal, setOrderTotal] = useState(0);
   const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState('');
 
   useEffect(() => {
-    if (!state.token) return;
-    api.getPaymentSummary().then(setSummary).catch(() => setSummary(null));
+    if (!state.token) {
+      setSummaryLoading(false);
+      return;
+    }
+
+    let active = true;
+    setSummaryLoading(true);
+    setSummaryError('');
+    api.getPaymentSummary()
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch(() => {
+        if (active) {
+          setSummary(null);
+          setSummaryError('Could not load the latest order total. Please refresh and try again.');
+        }
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
+      });
+
+    return () => { active = false; };
   }, [state.token, state.cart]);
 
   const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -120,6 +143,7 @@ export const Checkout = () => {
         
         <form onSubmit={handleCheckout} className="space-y-8">
           {error && <div role="alert" className="bg-red-50 text-red-700 border border-red-100 rounded-xl p-4">{error}</div>}
+          {summaryError && <div role="alert" className="bg-amber-50 text-amber-800 border border-amber-100 rounded-xl p-4">{summaryError}</div>}
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
             <h2 className="text-xl font-bold mb-4">Shipping Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -148,10 +172,10 @@ export const Checkout = () => {
 
           <button 
             type="submit" 
-            disabled={loading}
+            disabled={loading || summaryLoading || !summary}
             className="w-full bg-primary hover:bg-gray-800 text-white py-4 rounded-xl font-bold text-lg shadow-xl flex justify-center items-center gap-2"
           >
-            {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `Pay ₹${total.toFixed(2)}`}
+            {loading || summaryLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : `Pay ₹${total.toFixed(2)}`}
           </button>
         </form>
       </div>
