@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'neurocart-integration-test-secret';
+
+const [
+  { default: app },
+  { sequelize },
+  { User },
+  { Product },
+  { DeliveryOption },
+  { CartItem },
+  { Order }
+] = await Promise.all([
+  import('../server.js'),
+  import('../models/index.js'),
+  import('../models/User.js'),
+  import('../models/Product.js'),
+  import('../models/DeliveryOption.js'),
+  import('../models/CartItem.js'),
+  import('../models/Order.js')
+]);
+
+test('authenticated cart and order routes enforce ownership and preserve data on failure', async (t) => {
+  await sequelize.sync({ force: true });
+
+  const server = app.listen(0);
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await sequelize.close();
+  });
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const request = async (path, { token, ...options } = {}) => {
+    const headers = { 'content-type': 'application/json', ...options.headers };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    const body = response.status === 204 ? null : await response.json();
+    return { status: response.status, body };
+  };
+
+  const register = async (email) => {
+    const result = await request('/api/auth/register', {
+      method: 'POST',
+      body: { name: 'Test User', email, password: 'Test-password-123' }
+    });
+    assert.equal(result.status, 201);
+    return result.body;
+  };
+
+  const first = await register('first@example.test');
+  const second = await register('second@example.test');
+
+  const product = await Product.create({
+    name: 'Integration Test Product',
+    image: 'images/test-product.png',
+    rating: { stars: 4.5, count: 12 },
+    priceCents: 2000,
+    keywords: ['test', 'integration']
+  });
+  await DeliveryOption.create({ id: '1', deliveryDays: 3, priceCents: 500 });
+
+  assert.equal((await request('/api/cart-items')).status, 401);
+
+  assert.equal((await request('/api/cart-items', {
+    token: first.token,
+    method: 'POST',
+    body: { productId: product.id, quantity: 2 }
+  })).status, 201);
+
+  assert.equal((await request('/api/cart-items', {
+    token: second.token,
+    method: 'POST',
+    body: { productId: product.id, quantity: 1 }
+  })).status, 201);
+
+  const firstCart = await request('/api/cart-items', { token: first.token });
+  const secondCart = await request('/api/cart-items', { token: second.token });
+  assert.equal(firstCart.body.length, 1);
+  assert.equal(firstCart.body[0].quantity, 2);
+  assert.equal(secondCart.body.length, 1);
+  assert.equal(secondCart.body[0].quantity, 1);
+
+  assert.equal((await request(`/api/cart-items/${product.id}`, {
+    token: second.token,
+    method: 'PUT',
+    body: { quantity: 5 }
+  })).status, 200 === 404 ? 200 : 404);
+
+  const address = {
+    fullName: 'Test User',
+    address: '123 Test Street',
+    city: 'Ahmedabad',
+    postalCode: '380001'
+  };
+
+  assert.equal((await request('/api/orders', {
+    token: first.token,
+    method: 'POST',
+    body: { shippingAddress: address, couponCode: 'NOT-A-COUPON' }
+  })).status, 400);
+  assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 1);
+
+  const originalDestroy = CartItem.destroy;
+  CartItem.destroy = async () => { throw new Error('Simulated cart-clear failure'); };
+  const failedOrder = await request('/api/orders', {
+    token: first.token,
+    method: 'POST',
+    body: { shippingAddress: address, couponCode: 'NEURO20' }
+  });
+  CartItem.destroy = originalDestroy;
+  assert.equal(failedOrder.status, 500);
+  assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 1);
+  assert.equal(await Order.count({ where: { userId: first.user.id } }), 0);
+
+  const successfulOrder = await request('/api/orders', {
+    token: first.token,
+    method: 'POST',
+    body: { shippingAddress: address, couponCode: 'NEURO20' }
+  });
+  assert.equal(successfulOrder.status, 201);
+  assert.equal(successfulOrder.body.totalCostCents, 3960);
+  assert.equal(successfulOrder.body.payment.status, 'success');
+
+  assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 0);
+  assert.equal((await request('/api/cart-items', { token: second.token })).body.length, 1);
+
+  const otherUserOrder = await request(`/api/orders/${successfulOrder.body.id}`, {
+    token: second.token
+  });
+  assert.equal(otherUserOrder.status, 404);
+
+  const ownOrder = await request(`/api/orders/${successfulOrder.body.id}`, {
+    token: first.token
+  });
+  assert.equal(ownOrder.status, 200);
+  assert.equal(ownOrder.body.userId, first.user.id);
+
+  const emptyCartOrder = await request('/api/orders', {
+    token: first.token,
+    method: 'POST',
+    body: { shippingAddress: address }
+  });
+  assert.equal(emptyCartOrder.status, 400);
+});
