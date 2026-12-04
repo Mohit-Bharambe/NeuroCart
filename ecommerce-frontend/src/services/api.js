@@ -12,9 +12,6 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 
-// Temporary delay helper retained for non-persistent demo interactions.
-const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
 export const api = {
   getProducts: async () => {
     const response = await axios.get('/api/products');
@@ -82,9 +79,9 @@ export const api = {
     return results;
   },
 
-  submitOrder: async (orderData) => {
-    await delay(1500);
-    return { success: true, orderId: Math.random().toString(36).substring(7) };
+  submitOrder: async () => {
+    const response = await axios.post('/api/orders');
+    return response.data;
   },
 
   getCart: async () => {
