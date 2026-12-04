@@ -27,7 +27,7 @@ test('legacy plaintext passwords remain verifiable for one-time migration', asyn
 
 test('authentication middleware accepts a valid signed token', () => {
   const token = signToken('user-123');
-  const req = { headers: { authorization: `Bearer ${token}` } };
+  const req = { headers: { authorization: \`Bearer \${token}\` } };
   const res = { status() { throw new Error('Unexpected auth failure'); }, json() {} };
   let nextCalled = false;
 
@@ -39,7 +39,7 @@ test('authentication middleware accepts a valid signed token', () => {
 
 test('authentication middleware rejects a tampered token', () => {
   const token = signToken('user-123');
-  const req = { headers: { authorization: `Bearer ${token.replace(/\\.[^.]+$/, '.invalid')}` } };
+  const req = { headers: { authorization: \`Bearer \${token.replace(/\.[^.]+$/, '.invalid')}\` } };
   let statusCode;
   let responseBody;
   const res = {
