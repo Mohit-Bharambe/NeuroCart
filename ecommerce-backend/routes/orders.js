@@ -98,12 +98,12 @@ router.post('/', async (req, res, next) => {
         transaction
       });
 
+      if (sequelize.getDialect() === 'sqlite') {
+        transaction.afterCommit(() => saveDatabaseToFile(transaction.connection));
+      }
+
       return createdOrder;
     });
-
-    if (sequelize.getDialect() === 'sqlite') {
-      await saveDatabaseToFile();
-    }
 
     return res.status(201).json({
       ...order.toJSON(),
