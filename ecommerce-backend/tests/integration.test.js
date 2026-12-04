@@ -99,6 +99,17 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.ok(budgetResults.body.products.some((item) => item.id === budgetShoe.id));
   assert.ok(budgetResults.body.products.every((item) => item.name !== 'Premium Running Shoes'));
 
+  const contextualResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: {
+      message: 'show me cheaper ones',
+      history: [{ role: 'user', content: 'I am looking for running shoes' }]
+    }
+  });
+  assert.equal(contextualResults.status, 200);
+  assert.ok(contextualResults.body.products.length > 0);
+  assert.ok(contextualResults.body.products.every((item) => item.keywords.includes('running shoes')));
+
   const noBudgetResults = await request('/api/ai/chat', {
     method: 'POST',
     body: { message: 'running shoes under ₹100' }
