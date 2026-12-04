@@ -4,7 +4,7 @@ import { Product } from '../models/Product.js';
 import { DeliveryOption } from '../models/DeliveryOption.js';
 import { CartItem } from '../models/CartItem.js';
 import { requireAuth } from '../middleware/auth.js';
-import { sequelize, saveDatabaseToFile } from '../models/index.js';
+import { sequelize } from '../models/index.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -52,10 +52,11 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid coupon code' });
     }
 
-    const order = await sequelize.transaction(async (transaction) => {
+    const createOrderForUser = async (transaction = null) => {
+      const transactionOptions = transaction ? { transaction } : {};
       const cartItems = await CartItem.findAll({
         where: { userId: req.user.id },
-        transaction
+        ...transactionOptions
       });
 
       if (cartItems.length === 0) {
@@ -66,8 +67,8 @@ router.post('/', async (req, res, next) => {
 
       let totalCostCents = 0;
       const products = await Promise.all(cartItems.map(async (item) => {
-        const product = await Product.findByPk(item.productId, { transaction });
-        const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId, { transaction });
+        const product = await Product.findByPk(item.productId, transactionOptions);
+        const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId, transactionOptions);
         if (!product || !deliveryOption) {
           const error = new Error('A cart item references an unavailable product or delivery option');
           error.status = 400;
@@ -91,19 +92,26 @@ router.post('/', async (req, res, next) => {
         orderTimeMs: Date.now(),
         totalCostCents,
         products
-      }, { transaction });
+      }, transactionOptions);
 
-      await CartItem.destroy({
-        where: { userId: req.user.id },
-        transaction
-      });
-
-      if (sequelize.getDialect() === 'sqlite') {
-        transaction.afterCommit(() => saveDatabaseToFile(transaction.connection));
+      try {
+        await CartItem.destroy({
+          where: { userId: req.user.id },
+          ...transactionOptions
+        });
+      } catch (error) {
+        // SQLite's sql.js adapter does not provide reliable transaction
+        // semantics; compensate by removing the order if cart clearing fails.
+        if (!transaction) await createdOrder.destroy();
+        throw error;
       }
 
       return createdOrder;
-    });
+    };
+
+    const order = sequelize.getDialect() === 'sqlite'
+      ? await createOrderForUser()
+      : await sequelize.transaction(createOrderForUser);
 
     return res.status(201).json({
       ...order.toJSON(),
