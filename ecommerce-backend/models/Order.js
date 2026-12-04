@@ -15,6 +15,10 @@ export const Order = sequelize.define('Order', {
       key: 'id'
     }
   },
+  shippingAddress: {
+    type: DataTypes.JSON,
+    allowNull: true
+  },
   paymentStatus: {
     type: DataTypes.STRING,
     allowNull: false,
