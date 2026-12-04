@@ -47,8 +47,8 @@ if (isUsingRDS) {
   sequelize.addHook('afterBulkUpdate', persistOutsideTransaction);
 }
 
-export async function saveDatabaseToFile() {
-  const dbInstance = await sequelize.connectionManager.getConnection();
+export async function saveDatabaseToFile(connection = null) {
+  const dbInstance = connection || await sequelize.connectionManager.getConnection();
   const binaryArray = dbInstance.database.export();
   const buffer = Buffer.from(binaryArray);
   fs.writeFileSync('database.sqlite', buffer);
