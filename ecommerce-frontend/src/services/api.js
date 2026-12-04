@@ -79,6 +79,11 @@ export const api = {
     return results;
   },
 
+  getOrders: async () => {
+    const response = await axios.get('/api/orders?expand=products');
+    return response.data;
+  },
+
   getPaymentSummary: async () => {
     const response = await axios.get('/api/payment-summary');
     return response.data;
