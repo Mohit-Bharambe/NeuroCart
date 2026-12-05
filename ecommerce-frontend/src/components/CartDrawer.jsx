@@ -137,9 +137,9 @@ export const CartDrawer = ({ isOpen }) => {
                             <div className="flex items-center bg-white rounded-lg border border-gray-200">
                               <button
                                 type="button"
-                                onClick={() => updateQuantity(item, item.quantity - 1)}
+                                onClick={() => item.quantity === 1 ? removeItem(item) : updateQuantity(item, item.quantity - 1)}
                                 disabled={busy}
-                                aria-label={item.quantity === 1 ? `Remove one ${item.name}` : `Decrease ${item.name} quantity`}
+                                aria-label={item.quantity === 1 ? `Remove ${item.name} from cart` : `Decrease ${item.name} quantity`}
                                 className="p-1.5 hover:text-accent disabled:opacity-40"
                               >
                                 <Minus className="w-3.5 h-3.5" />
