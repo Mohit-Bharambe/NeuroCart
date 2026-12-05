@@ -7,35 +7,59 @@ const MAX_MESSAGE_LENGTH = 1000;
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_CATALOG_ITEMS = 80;
 
+const STOP_WORDS = new Set([
+  'i', 'want', 'to', 'buy', 'show', 'me', 'find', 'looking', 'for', 'some',
+  'a', 'an', 'the', 'please', 'can', 'you', 'recommend', 'recommendations',
+  'product', 'products', 'under', 'below', 'within', 'less', 'than', 'rupees',
+  'rs', 'inr', 'budget', 'of', 'my', 'best', 'top', 'good', 'cheaper',
+  'more', 'options', 'option', 'ones', 'one', 'expensive', 'price', 'lower',
+  'highest', 'rated'
+]);
+
 function normalize(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
+  return String(value || '').toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+}
+
+// Normalize common plurals while preserving distinct words such as "ball" and "ballet".
+function normalizeToken(token) {
+  if (token.length > 4 && token.endsWith('ies')) return token.slice(0, -3) + 'y';
+  if (token.length > 4 && /(ches|shes|xes|zes|sses)$/.test(token)) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) return token.slice(0, -1);
+  return token;
+}
+
+function tokenize(value) {
+  return normalize(value).split(' ').filter(Boolean).map(normalizeToken);
 }
 
 function extractMaxPriceCents(query) {
   const text = String(query || '').toLowerCase();
-  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/)
-    || text.match(/₹\s*([\d,]+)/);
+  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+)/)
+    || text.match(/₹\\s*([\\d,]+)/);
   if (!match) return null;
   const rupees = Number(match[1].replace(/,/g, ''));
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
 function resolveContextQuery(message, history) {
-  const followUp = /\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\b/i.test(message);
+  const followUp = /\\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\\b/i.test(message);
   if (!followUp) return message;
   const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
   return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
 }
 
 function rankProducts(products, query) {
-  const terms = normalize(query).split(/\s+/).filter((term) => term.length > 2 && !['under', 'below', 'within', 'less', 'than', 'budget', 'maximum', 'cheaper', 'options', 'show', 'more'].includes(term));
+  const terms = tokenize(query).filter((term) => term.length > 1 && !STOP_WORDS.has(term));
   const maxPriceCents = extractMaxPriceCents(query);
-  const preferCheaper = /\b(cheaper|less expensive|lower price)\b/i.test(query);
+  const preferCheaper = /\\b(cheaper|less expensive|lower price)\\b/i.test(query);
+
   return products.map((product) => {
-    const searchable = normalize(product.name + ' ' + product.keywords.join(' '));
+    const nameWords = new Set(tokenize(product.name));
+    const keywordWords = new Set((product.keywords || []).flatMap(tokenize));
     const score = terms.reduce((total, term) => {
-      if (normalize(product.name).includes(term)) return total + 3;
-      return total + (searchable.includes(term) ? 1 : 0);
+      if (nameWords.has(term)) return total + 5;
+      if (keywordWords.has(term)) return total + 3;
+      return total;
     }, 0);
     return { product, score };
   }).filter((item) => item.score > 0 && (maxPriceCents === null || item.product.priceCents <= maxPriceCents))
