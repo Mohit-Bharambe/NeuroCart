@@ -30,7 +30,7 @@ router.get('/', async (req, res, next) => {
 // so a flaky connection cannot accidentally add the same guest items twice.
 router.post('/sync', async (req, res, next) => {
   try {
-    if (!Array.isArray(req.body.items) || req.body.items.length > 100) {
+    if (!Array.isArray(req.body?.items) || req.body.items.length > 100) {
       return res.status(400).json({ error: 'Cart items must be an array of at most 100 items' });
     }
 
