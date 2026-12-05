@@ -138,7 +138,7 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     body: { message: 'Show me socks' }
   });
   assert.equal(socksResults.status, 200);
-  assert.deepEqual(socksResults.body.products.map((item) => item.id), [socksProduct.id]);
+  assert.deepEqual(socksResults.body.products.map((item) => item.id), [socksProduct.id, whiteSocksProduct.id]);
 
   const shirtsResults = await request('/api/ai/chat', {
     method: 'POST',
