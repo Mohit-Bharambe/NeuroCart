@@ -17,7 +17,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function normalize(value) {
-  return String(value || '').toLowerCase().replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 // Normalize common plurals while preserving distinct words such as "ball" and "ballet".
@@ -34,15 +34,15 @@ function tokenize(value) {
 
 function extractMaxPriceCents(query) {
   const text = String(query || '').toLowerCase();
-  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\\s*(?:₹|rs\\.?|inr)?\\s*([\\d,]+)/)
-    || text.match(/₹\\s*([\\d,]+)/);
+  const match = text.match(/(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/)
+    || text.match(/₹\s*([\d,]+)/);
   if (!match) return null;
   const rupees = Number(match[1].replace(/,/g, ''));
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
 function resolveContextQuery(message, history) {
-  const followUp = /\\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\\b/i.test(message);
+  const followUp = /\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\b/i.test(message);
   if (!followUp) return message;
   const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
   return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
@@ -51,7 +51,7 @@ function resolveContextQuery(message, history) {
 function rankProducts(products, query) {
   const terms = tokenize(query).filter((term) => term.length > 1 && !STOP_WORDS.has(term));
   const maxPriceCents = extractMaxPriceCents(query);
-  const preferCheaper = /\\b(cheaper|less expensive|lower price)\\b/i.test(query);
+  const preferCheaper = /\b(cheaper|less expensive|lower price)\b/i.test(query);
 
   return products.map((product) => {
     const nameWords = new Set(tokenize(product.name));
@@ -76,7 +76,7 @@ router.post('/chat', async (req, res, next) => {
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
     if (!message || message.length > MAX_MESSAGE_LENGTH) return res.status(400).json({ error: 'Message must be between 1 and ' + MAX_MESSAGE_LENGTH + ' characters' });
     const history = Array.isArray(req.body.history) ? req.body.history.slice(-MAX_HISTORY_MESSAGES).filter((item) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string' && item.content.length <= MAX_MESSAGE_LENGTH).map((item) => ({ role: item.role, content: item.content })) : [];
-    if (/^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\\s]*$/i.test(message)) {
+    if (/^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\s]*$/i.test(message)) {
       return res.json({
         response: 'Hi! 👋 I can help you find products by category, budget, or product name. What are you shopping for?',
         products: []
