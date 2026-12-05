@@ -3,6 +3,7 @@ import { CartItem } from '../models/CartItem.js';
 import { Product } from '../models/Product.js';
 import { DeliveryOption } from '../models/DeliveryOption.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sequelize } from '../models/index.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -18,6 +19,72 @@ router.get('/', async (req, res, next) => {
         product: await Product.findByPk(item.productId)
       })));
     }
+
+    return res.json(cartItems);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Merge a guest cart safely. Taking the greater quantity makes retries idempotent,
+// so a flaky connection cannot accidentally add the same guest items twice.
+router.post('/sync', async (req, res, next) => {
+  try {
+    if (!Array.isArray(req.body.items) || req.body.items.length > 100) {
+      return res.status(400).json({ error: 'Cart items must be an array of at most 100 items' });
+    }
+
+    const mergedItems = new Map();
+    for (const item of req.body.items) {
+      const productId = item?.productId || item?.id;
+      const quantity = item?.quantity ?? 1;
+      if (typeof productId !== 'string' || !productId ||
+          !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+        return res.status(400).json({ error: 'Each cart item needs a valid product ID and quantity from 1 to 10' });
+      }
+      mergedItems.set(productId, Math.max(mergedItems.get(productId) || 0, quantity));
+    }
+
+    const productIds = [...mergedItems.keys()];
+    const products = await Product.findAll({ where: { id: productIds } });
+    if (products.length !== productIds.length) {
+      return res.status(400).json({ error: 'One or more cart products are unavailable' });
+    }
+
+    const deliveryOption = await DeliveryOption.findByPk('1') ||
+      await DeliveryOption.findOne();
+    if (productIds.length > 0 && !deliveryOption) {
+      return res.status(503).json({ error: 'Delivery options are not available yet' });
+    }
+
+    const applyMerge = async (transaction = null) => {
+      const options = transaction ? { transaction } : {};
+      for (const [productId, guestQuantity] of mergedItems) {
+        const existing = await CartItem.findOne({
+          where: { productId, userId: req.user.id },
+          ...options
+        });
+        if (existing) {
+          existing.quantity = Math.max(existing.quantity, guestQuantity);
+          await existing.save(options);
+        } else {
+          await CartItem.create({
+            productId,
+            userId: req.user.id,
+            quantity: guestQuantity,
+            deliveryOptionId: deliveryOption.id
+          }, options);
+        }
+      }
+      return CartItem.findAll({
+        where: { userId: req.user.id },
+        ...options
+      });
+    };
+
+    const cartItems = sequelize.getDialect() === 'sqlite'
+      ? await applyMerge()
+      : await sequelize.transaction(applyMerge);
 
     return res.json(cartItems);
   } catch (error) {
