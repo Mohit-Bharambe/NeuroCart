@@ -95,6 +95,23 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
     };
   }
 
+  if (previousProducts.length && /\b(more expensive|higher price|premium options)\b/.test(lowerQuery)) {
+    const previousCeiling = Math.max(...previousProducts.map((product) => Number(product.price) || 0));
+    const expensive = products
+      .filter((product) => !previousIds.has(product.id)
+        && (!previousCategory || product.category === previousCategory)
+        && Number(product.price) > previousCeiling)
+      .sort((a, b) => a.price - b.price)
+      .slice(0, 3);
+    return {
+      response: expensive.length
+        ? 'Here are higher-priced alternatives in the same category.'
+        : 'I could not find a higher-priced alternative in the same category.',
+      products: expensive,
+      filtersApplied: { followUp: 'expensive', abovePrice: previousCeiling }
+    };
+  }
+
   if (previousProducts.length && /\b(similar|like these|like that|more like this|show more|more options)\b/.test(lowerQuery)) {
     const similar = products
       .filter((product) => !previousIds.has(product.id)
