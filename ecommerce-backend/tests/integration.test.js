@@ -45,6 +45,10 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     return { status: response.status, body };
   };
 
+  const health = await request('/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(health.body, { status: 'ok', database: 'connected' });
+
   const register = async (email) => {
     const result = await request('/api/auth/register', {
       method: 'POST',
