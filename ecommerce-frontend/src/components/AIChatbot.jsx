@@ -109,9 +109,12 @@ export const AIChatbot = () => {
       try {
         aiResponse = await api.chatWithAI(userQuery, history);
       } catch (apiError) {
-        // The backend already falls back to deterministic catalog matching when
-        // its model provider is unavailable. Use the browser fallback only offline.
-        if (apiError.response) throw apiError;
+        // A preview may use an older backend without /api/ai/chat. Network
+        // failures, missing routes and temporary server errors should degrade
+        // to catalog matching rather than a dead-end chat error.
+        const status = apiError.response?.status;
+        const canUseCatalogFallback = !apiError.response || status === 404 || status >= 500;
+        if (!canUseCatalogFallback) throw apiError;
         aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
         usedCatalogFallback = true;
       }
