@@ -64,14 +64,19 @@ function rankProducts(products, query, options = {}) {
   const preferCheaper = /\b(cheaper|less expensive|lower price)\b/i.test(query);
   const excludedIds = options.excludedIds || new Set();
 
+  const phrase = terms.join(' ');
   return products.map((product) => {
+    const normalizedName = normalize(product.name);
     const nameWords = new Set(tokenize(product.name));
     const keywordWords = new Set((product.keywords || []).flatMap(tokenize));
-    const score = terms.reduce((total, term) => {
+    const tokenScore = terms.reduce((total, term) => {
       if (nameWords.has(term)) return total + 5;
       if (keywordWords.has(term)) return total + 3;
       return total;
     }, 0);
+    // A contiguous product-name phrase is stronger evidence than scattered token hits.
+    const phraseScore = phrase && (' ' + normalizedName + ' ').includes(' ' + phrase + ' ') ? 8 : 0;
+    const score = tokenScore + phraseScore;
     return { product, score };
   }).filter((item) => item.score > 0
     && !excludedIds.has(String(item.product.id))
