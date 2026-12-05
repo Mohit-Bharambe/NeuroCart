@@ -7,7 +7,7 @@ Last updated: 2026-12-05
 - Repository: Mohit-Bharambe/NeuroCart
 - Active development branch: feature/neurocart-upgrade
 - Production branch: main (do not modify directly)
-- The development branch was verified to be 154 commits ahead of main and 0 commits behind at the time of this update.
+- The development branch was verified to be 163 commits ahead of main and 0 commits behind at the time of this update.
 - Production deployment, production environment changes, PR merge, and database changes remain unauthorized.
 
 ## Implemented application areas
@@ -77,3 +77,34 @@ Before any approved production release:
 3. Add coverage for additional false-positive product matching and budget edge cases.
 4. Continue end-to-end reliability checks for authentication, cart, checkout, and order history.
 5. Keep production deployment separate until explicitly authorized.
+
+## Contextual AI shopping follow-ups
+
+Implemented on the development branch:
+
+- The chatbot now sends IDs of the previous assistant recommendations with each follow-up request.
+- The backend validates those IDs against the live catalog before using them.
+- "Compare first two" returns the previous two verified products with a price comparison.
+- "Show me cheaper ones" returns matching products priced below the previous recommendations and excludes products already shown.
+- "Show me more expensive ones" returns matching products priced above the previous recommendations.
+- "Show more options" and similar/alternative requests exclude previously shown products.
+- Alternative results are ordered by price where applicable.
+- Chatbot product responses now include a category derived from catalog keywords so the browser fallback can retain category context.
+- The browser catalog fallback also supports higher-priced alternatives.
+
+Regression coverage added for cheaper, more expensive, more options, and compare follow-ups.
+
+Relevant commits:
+- a39445d — backend contextual follow-up resolver
+- 364a868 — pass previous recommendation IDs from API client
+- bcdcb81 — preserve recommendation context in chatbot
+- ff191df — add contextual follow-up integration tests
+- 47751d8 — order price-based alternatives
+- 637ebec — correct cheaper alternatives test expectations
+- 14a4a0d — include category in chatbot product context
+
+CI run 263 passed for commit 637ebec3f85f132b887c7df30817ab8f3ed3932e:
+- Backend tests passed.
+- Frontend production build passed.
+
+A subsequent CI run for the category metadata adjustment is being verified.
