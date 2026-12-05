@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle } from 'lucide-react';
+import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle, RotateCcw } from 'lucide-react';
 import { api } from '../services/api';
 import { simulateAIRecommendation } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
 import { useToast } from './Toast';
+
+const CHAT_HISTORY_KEY = 'neurocart_chat_history_v1';
+const MAX_SAVED_MESSAGES = 30;
 
 export const AIChatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -12,13 +15,22 @@ export const AIChatbot = () => {
   const { addToast } = useToast();
   const [addingProductId, setAddingProductId] = useState(null);
   const [addedProductIds, setAddedProductIds] = useState([]);
-  const [messages, setMessages] = useState([
-    { 
-      role: 'ai', 
-      text: state.user ? `Hi ${state.user.name.split(' ')[0]}! I'm your AI shopping assistant. What are you looking for today?` : 'Hi! I am your AI shopping assistant. What are you looking for today?', 
-      products: null 
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || '[]');
+      const validMessages = Array.isArray(saved)
+        ? saved.filter((message) => message && ['ai', 'user'].includes(message.role) && typeof message.text === 'string').slice(-MAX_SAVED_MESSAGES)
+        : [];
+      if (validMessages.length) return validMessages;
+    } catch {
+      // Ignore invalid or unavailable browser storage and start a fresh chat.
     }
-  ]);
+    return [{
+      role: 'ai',
+      text: 'Hi! I am your AI shopping assistant. What are you looking for today?',
+      products: null
+    }];
+  });
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const bottomRef = useRef(null);
@@ -28,6 +40,14 @@ export const AIChatbot = () => {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping, isOpen]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(messages.slice(-MAX_SAVED_MESSAGES)));
+    } catch {
+      // Chat remains usable when storage is disabled or full.
+    }
+  }, [messages]);
 
   const handleAddRecommendation = async (product) => {
     if (addingProductId) return;
@@ -89,8 +109,9 @@ export const AIChatbot = () => {
       try {
         aiResponse = await api.chatWithAI(userQuery, history);
       } catch (apiError) {
-        // Keep shopping recommendations usable if the deployed backend has not
-        // received the AI route yet or the AI service is temporarily unavailable.
+        // The backend already falls back to deterministic catalog matching when
+        // its model provider is unavailable. Use the browser fallback only offline.
+        if (apiError.response) throw apiError;
         aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
         usedCatalogFallback = true;
       }
@@ -132,9 +153,23 @@ export const AIChatbot = () => {
               <p className="text-xs text-gray-300">AI Shopping Assistant</p>
             </div>
           </div>
-          <button onClick={() => setIsOpen(false)} className="text-gray-300 hover:text-white p-1 hover:bg-white/10 rounded-full transition-colors">
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                const greeting = 'Hi! I am your AI shopping assistant. What are you looking for today?';
+                setMessages([{ role: 'ai', text: greeting, products: null }]);
+              }}
+              aria-label="Start a new chat"
+              title="New chat"
+              className="text-gray-300 hover:text-white p-2 hover:bg-white/10 rounded-full transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button type="button" onClick={() => setIsOpen(false)} aria-label="Close chat" className="text-gray-300 hover:text-white p-1 hover:bg-white/10 rounded-full transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Messages */}
