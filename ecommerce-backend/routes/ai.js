@@ -41,11 +41,22 @@ function extractMaxPriceCents(query) {
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
+const FOLLOW_UP_INTENT = /\b(compare|comparison|cheaper|lower price|less expensive|budget friendly|more expensive|higher price|premium options|show more|more options|similar|alternatives|other options|those|these|them|under that|within that)\b/i;
+
+function isFollowUpMessage(message) {
+  return FOLLOW_UP_INTENT.test(String(message || ''));
+}
+
+function findOriginalSearchQuery(history, currentMessage) {
+  return [...history].reverse().find((item) =>
+    item.role === 'user' && item.content.trim() && !isFollowUpMessage(item.content)
+  )?.content || currentMessage;
+}
+
 function resolveContextQuery(message, history) {
-  const followUp = /\b(cheaper|more expensive|other options|alternatives|similar ones|those|these|them|show more|under that|within that)\b/i.test(message);
-  if (!followUp) return message;
-  const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
-  return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
+  if (!isFollowUpMessage(message)) return message;
+  const originalQuery = findOriginalSearchQuery(history, message);
+  return originalQuery === message ? message : originalQuery + ' ' + message;
 }
 
 function rankProducts(products, query, options = {}) {
@@ -88,14 +99,18 @@ function resolveFollowUp(catalog, message, history, previousProducts) {
 
   if (intent === 'compare') {
     const compared = previousCatalogProducts.slice(0, 2);
+    const describe = (product) => {
+      const rating = product.rating?.stars ? product.rating.stars + '/5 (' + (product.rating.count || 0) + ' ratings)' : 'rating unavailable';
+      return product.name + ' costs ₹' + (product.priceCents / 100).toLocaleString('en-IN') + ' and is rated ' + rating;
+    };
     const response = compared.length === 2
-      ? 'Comparison: ' + compared[0].name + ' costs ₹' + (compared[0].priceCents / 100).toLocaleString('en-IN') + ', while ' + compared[1].name + ' costs ₹' + (compared[1].priceCents / 100).toLocaleString('en-IN') + '. Open either product to compare its full details.'
+      ? 'Comparison: ' + describe(compared[0]) + '; ' + describe(compared[1]) + '. Compare price and customer ratings, then open either product for full details.'
       : 'I need at least two previous recommendations to compare. Find a few products first.';
     return { response, products: compared.map(toPublicProduct) };
   }
 
-  const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
-  if (!previousUserMessage) return null;
+  const originalQuery = findOriginalSearchQuery(history, message);
+  if (!originalQuery) return null;
   const lowestPreviousPrice = Math.min(...previousCatalogProducts.map((product) => product.priceCents));
   const highestPreviousPrice = Math.max(...previousCatalogProducts.map((product) => product.priceCents));
   const pricePredicate = intent === 'cheaper'
@@ -103,7 +118,7 @@ function resolveFollowUp(catalog, message, history, previousProducts) {
     : intent === 'expensive'
       ? (price) => price > highestPreviousPrice
       : null;
-  const matches = rankProducts(catalog, previousUserMessage.content, {
+  const matches = rankProducts(catalog, originalQuery, {
     excludedIds: previousIds,
     pricePredicate,
     sortPrice: 'asc',
