@@ -124,7 +124,7 @@ function resolveFollowUp(catalog, message, history, previousProducts) {
 }
 
 function toPublicProduct(product) {
-  return { id: product.id, name: product.name, image: product.image, price: product.priceCents / 100, priceCents: product.priceCents, rating: product.rating, keywords: product.keywords };
+  return { id: product.id, name: product.name, image: product.image, price: product.priceCents / 100, priceCents: product.priceCents, rating: product.rating, keywords: product.keywords, category: product.keywords?.[0] || 'General' };
 }
 
 router.post('/chat', async (req, res, next) => {
