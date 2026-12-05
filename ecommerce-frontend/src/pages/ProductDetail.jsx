@@ -11,6 +11,7 @@ export const ProductDetail = () => {
   const { addToast } = useToast();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isAdding, setIsAdding] = useState(false);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -58,9 +59,22 @@ export const ProductDetail = () => {
     }
   };
 
-  const handleAddToCart = () => {
-    dispatch({ type: 'ADD_TO_CART', payload: product });
-    addToast(`${product.name} added to cart!`, 'cart');
+  const handleAddToCart = async () => {
+    if (isAdding) return;
+    setIsAdding(true);
+    try {
+      if (state.token) {
+        await api.addCartItem(product.id, 1);
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        dispatch({ type: 'ADD_TO_CART', payload: product });
+      }
+      addToast(`${product.name} added to cart!`, 'cart');
+    } catch (error) {
+      addToast(error.response?.data?.error || 'Could not add this item to cart.', 'error');
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   return (
@@ -114,11 +128,14 @@ export const ProductDetail = () => {
             </ul>
           </div>
 
-          <button 
+          <button
+            type="button"
             onClick={handleAddToCart}
-            className="w-full sm:w-auto bg-primary hover:bg-gray-800 text-white px-10 py-5 rounded-full font-bold text-lg transition-all shadow-xl hover:shadow-2xl flex items-center justify-center gap-3"
+            disabled={isAdding}
+            aria-live="polite"
+            className="w-full sm:w-auto bg-primary hover:bg-gray-800 disabled:opacity-60 disabled:cursor-not-allowed text-white px-10 py-5 rounded-full font-bold text-lg transition-all shadow-xl hover:shadow-2xl flex items-center justify-center gap-3"
           >
-            <ShoppingBag className="w-6 h-6" /> Add to Cart
+            <ShoppingBag className="w-6 h-6" /> {isAdding ? 'Adding…' : 'Add to Cart'}
           </button>
 
           <div className="grid grid-cols-2 gap-4 mt-12 pt-8 border-t border-gray-100">
