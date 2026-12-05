@@ -67,7 +67,9 @@ function rankProducts(products, query, options = {}) {
     && !excludedIds.has(String(item.product.id))
     && (maxPriceCents === null || item.product.priceCents <= maxPriceCents)
     && (!options.pricePredicate || options.pricePredicate(item.product.priceCents)))
-    .sort((a, b) => b.score - a.score || (preferCheaper ? a.product.priceCents - b.product.priceCents : 0))
+    .sort((a, b) => b.score - a.score || (options.sortPrice === 'asc' || preferCheaper
+      ? a.product.priceCents - b.product.priceCents
+      : options.sortPrice === 'desc' ? b.product.priceCents - a.product.priceCents : 0))
     .slice(0, options.limit || 4).map((item) => item.product);
 }
 
@@ -104,6 +106,7 @@ function resolveFollowUp(catalog, message, history, previousProducts) {
   const matches = rankProducts(catalog, previousUserMessage.content, {
     excludedIds: previousIds,
     pricePredicate,
+    sortPrice: 'asc',
     limit: 3
   });
   const response = matches.length
