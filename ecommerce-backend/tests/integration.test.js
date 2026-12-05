@@ -79,6 +79,28 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   });
   await DeliveryOption.create({ id: '1', deliveryDays: 3, priceCents: 500 });
 
+  const socksProduct = await Product.create({
+    name: 'Black and Gray Athletic Cotton Socks - 6 Pairs',
+    image: 'images/socks.png',
+    rating: { stars: 4.5, count: 24 },
+    priceCents: 1200,
+    keywords: ['socks', 'athletic', 'cotton']
+  });
+  await Product.create({
+    name: "Women's Ballet Flat - White",
+    image: 'images/ballet-flat.png',
+    rating: { stars: 4.3, count: 16 },
+    priceCents: 211200,
+    keywords: ['ballet', 'flats', 'women']
+  });
+  const shirtProduct = await Product.create({
+    name: "Men's Golf Polo Shirt - Gray",
+    image: 'images/golf-shirt.png',
+    rating: { stars: 4.1, count: 11 },
+    priceCents: 2500,
+    keywords: ['shirt', 'polo', 'men']
+  });
+
   const greetingResponse = await request('/api/ai/chat', {
     method: 'POST',
     body: { message: 'Hi' }
@@ -95,6 +117,28 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   });
   assert.equal(aiFallback.status, 200);
   assert.equal(aiFallback.body.products[0].id, product.id);
+
+  const ballResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Ball' }
+  });
+  assert.equal(ballResults.status, 200);
+  assert.equal(ballResults.body.products.length, 0);
+  assert.ok(!ballResults.body.products.some((item) => /ballet/i.test(item.name)));
+
+  const socksResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Show me socks' }
+  });
+  assert.equal(socksResults.status, 200);
+  assert.deepEqual(socksResults.body.products.map((item) => item.id), [socksProduct.id]);
+
+  const shirtsResults = await request('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Show me shirts' }
+  });
+  assert.equal(shirtsResults.status, 200);
+  assert.ok(shirtsResults.body.products.some((item) => item.id === shirtProduct.id));
 
   const budgetShoe = await Product.create({
     name: 'Budget Running Shoes',
