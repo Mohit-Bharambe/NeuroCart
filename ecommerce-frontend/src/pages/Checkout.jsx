@@ -213,7 +213,7 @@ export const Checkout = () => {
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 pl-9 pr-4 text-sm"
                 />
               </div>
-              <button onClick={applyCoupon} className="bg-gray-900 text-white px-4 rounded-lg text-sm font-medium hover:bg-black">Apply</button>
+              <button type="button" onClick={applyCoupon} className="bg-gray-900 text-white px-4 rounded-lg text-sm font-medium hover:bg-black">Apply</button>
             </div>
 
             <div className="space-y-2 text-sm text-gray-600 mb-4">
