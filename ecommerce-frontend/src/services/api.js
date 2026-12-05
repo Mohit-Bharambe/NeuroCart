@@ -135,6 +135,11 @@ export const api = {
     await axios.delete(`/api/cart-items/${productId}`);
   },
 
+  getCurrentUser: async () => {
+    const response = await axios.get('/api/auth/me');
+    return response.data;
+  },
+
   login: async (email, password) => {
     const response = await axios.post('/api/auth/login', { email, password });
     return response.data;
