@@ -48,10 +48,11 @@ function resolveContextQuery(message, history) {
   return previousUserMessage ? previousUserMessage.content + ' ' + message : message;
 }
 
-function rankProducts(products, query) {
+function rankProducts(products, query, options = {}) {
   const terms = tokenize(query).filter((term) => term.length > 1 && !STOP_WORDS.has(term));
   const maxPriceCents = extractMaxPriceCents(query);
   const preferCheaper = /\b(cheaper|less expensive|lower price)\b/i.test(query);
+  const excludedIds = options.excludedIds || new Set();
 
   return products.map((product) => {
     const nameWords = new Set(tokenize(product.name));
@@ -62,9 +63,61 @@ function rankProducts(products, query) {
       return total;
     }, 0);
     return { product, score };
-  }).filter((item) => item.score > 0 && (maxPriceCents === null || item.product.priceCents <= maxPriceCents))
+  }).filter((item) => item.score > 0
+    && !excludedIds.has(String(item.product.id))
+    && (maxPriceCents === null || item.product.priceCents <= maxPriceCents)
+    && (!options.pricePredicate || options.pricePredicate(item.product.priceCents)))
     .sort((a, b) => b.score - a.score || (preferCheaper ? a.product.priceCents - b.product.priceCents : 0))
-    .slice(0, 4).map((item) => item.product);
+    .slice(0, options.limit || 4).map((item) => item.product);
+}
+
+function resolveFollowUp(catalog, message, history, previousProducts) {
+  if (!Array.isArray(previousProducts) || previousProducts.length === 0) return null;
+  const intent = /\b(compare|comparison)\b/i.test(message) ? 'compare'
+    : /\b(cheaper|lower price|less expensive|budget friendly)\b/i.test(message) ? 'cheaper'
+      : /\b(more expensive|higher price|premium options)\b/i.test(message) ? 'expensive'
+        : /\b(show more|more options|similar|alternatives|other options)\b/i.test(message) ? 'more'
+          : null;
+  if (!intent) return null;
+
+  const previousIds = new Set(previousProducts.map((product) => String(product.id)));
+  const previousCatalogProducts = catalog.filter((product) => previousIds.has(String(product.id)));
+  if (!previousCatalogProducts.length) return null;
+
+  if (intent === 'compare') {
+    const compared = previousCatalogProducts.slice(0, 2);
+    const response = compared.length === 2
+      ? 'Comparison: ' + compared[0].name + ' costs ₹' + (compared[0].priceCents / 100).toLocaleString('en-IN') + ', while ' + compared[1].name + ' costs ₹' + (compared[1].priceCents / 100).toLocaleString('en-IN') + '. Open either product to compare its full details.'
+      : 'I need at least two previous recommendations to compare. Find a few products first.';
+    return { response, products: compared.map(toPublicProduct) };
+  }
+
+  const previousUserMessage = [...history].reverse().find((item) => item.role === 'user' && item.content.trim());
+  if (!previousUserMessage) return null;
+  const lowestPreviousPrice = Math.min(...previousCatalogProducts.map((product) => product.priceCents));
+  const highestPreviousPrice = Math.max(...previousCatalogProducts.map((product) => product.priceCents));
+  const pricePredicate = intent === 'cheaper'
+    ? (price) => price < lowestPreviousPrice
+    : intent === 'expensive'
+      ? (price) => price > highestPreviousPrice
+      : null;
+  const matches = rankProducts(catalog, previousUserMessage.content, {
+    excludedIds: previousIds,
+    pricePredicate,
+    limit: 3
+  });
+  const response = matches.length
+    ? intent === 'cheaper'
+      ? 'Here are lower-priced alternatives from the catalog, excluding the products I showed earlier.'
+      : intent === 'expensive'
+        ? 'Here are higher-priced alternatives from the catalog, excluding the products I showed earlier.'
+        : 'Here are more matching catalog options, excluding the products I showed earlier.'
+    : intent === 'cheaper'
+      ? 'I could not find a cheaper matching alternative in the catalog.'
+      : intent === 'expensive'
+        ? 'I could not find a more expensive matching alternative in the catalog.'
+        : 'I could not find additional matching products in the catalog.';
+  return { response, products: matches.map(toPublicProduct) };
 }
 
 function toPublicProduct(product) {
@@ -83,6 +136,11 @@ router.post('/chat', async (req, res, next) => {
       });
     }
     const catalog = await Product.findAll({ limit: MAX_CATALOG_ITEMS });
+    const previousProducts = Array.isArray(req.body.previousProducts)
+      ? req.body.previousProducts.filter((product) => product && (typeof product.id === 'string' || typeof product.id === 'number')).slice(0, 4)
+      : [];
+    const followUpResult = resolveFollowUp(catalog, message, history, previousProducts);
+    if (followUpResult) return res.json(followUpResult);
     const contextualMessage = resolveContextQuery(message, history);
     let providerUnavailable = false;
     let result;
