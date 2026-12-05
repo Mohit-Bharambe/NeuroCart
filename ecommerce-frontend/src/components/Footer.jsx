@@ -7,7 +7,7 @@ const FOOTER_LINKS = [
     title: 'Explore',
     links: [
       { label: 'All Products', to: '/shop' },
-      { label: 'Shopping Cart', to: '/shop' },
+      { label: 'Browse Products', to: '/shop' },
     ],
   },
   {
