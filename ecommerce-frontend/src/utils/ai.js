@@ -61,6 +61,54 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
   }
 
   const products = await api.getProducts();
+  const previousProducts = Array.isArray(userContext.previousProducts) ? userContext.previousProducts : [];
+  const previousIds = new Set(previousProducts.map((product) => product.id));
+  const previousCategory = previousProducts[0]?.category;
+  const lowerQuery = normalizeSearchText(query);
+
+  if (previousProducts.length && /\\b(compare|comparison)\\b/.test(lowerQuery)) {
+    const compared = previousProducts.slice(0, 2);
+    return {
+      response: compared.length === 2
+        ? `Here is a quick comparison: ${compared[0].name} costs ₹${compared[0].price}, while ${compared[1].name} costs ₹${compared[1].price}. You can open either product for its full details.`
+        : 'I need at least two previous recommendations to compare. Ask me to find a few products first.',
+      products: compared,
+      filtersApplied: { followUp: 'compare' }
+    };
+  }
+
+  if (previousProducts.length && /\\b(cheaper|lower price|less expensive|budget friendly)\\b/.test(lowerQuery)) {
+    const previousFloor = Math.min(...previousProducts.map((product) => Number(product.price) || Infinity));
+    const cheaper = products
+      .filter((product) => !previousIds.has(product.id)
+        && (!previousCategory || product.category === previousCategory)
+        && Number(product.price) < previousFloor)
+      .sort((a, b) => a.price - b.price)
+      .slice(0, 3);
+    return {
+      response: cheaper.length
+        ? `Here are some lower-priced ${previousCategory || 'catalog'} options compared with the products above.`
+        : 'I could not find a lower-priced alternative in the same category. Try another budget or category.',
+      products: cheaper,
+      filtersApplied: { followUp: 'cheaper', belowPrice: Number.isFinite(previousFloor) ? previousFloor : null }
+    };
+  }
+
+  if (previousProducts.length && /\\b(similar|like these|like that|more like this|show more|more options)\\b/.test(lowerQuery)) {
+    const similar = products
+      .filter((product) => !previousIds.has(product.id)
+        && (!previousCategory || product.category === previousCategory))
+      .sort((a, b) => (b.rating?.stars || b.rating || 0) - (a.rating?.stars || a.rating || 0))
+      .slice(0, 3);
+    return {
+      response: similar.length
+        ? `Here are more options in the same category: ${previousCategory || 'your previous search'}.`
+        : 'I could not find more products in that category right now.',
+      products: similar,
+      filtersApplied: { followUp: 'similar', category: previousCategory || null }
+    };
+  }
+
   const intent = parseQuery(query);
   const ranked = products
     .map((product) => ({ product, score: scoreCatalogProduct(product, intent.terms) }))
