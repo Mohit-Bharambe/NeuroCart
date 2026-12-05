@@ -40,31 +40,53 @@ const stagger = {
 
 export const Home = () => {
   const { state } = useAppContext();
+  const [products, setProducts] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [trending, setTrending] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Load the catalog once. Recommendation changes reuse this data instead of
+  // issuing another products request whenever cart/activity state changes.
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const allProducts = await api.getProducts();
-        // Shuffle and take 4
-        const shuffled = [...allProducts].sort(() => 0.5 - Math.random());
-        setTrending(shuffled.slice(0, 4));
-        
-        // Dynamic Recommendations based on user actions
-        const recs = await getDynamicRecommendations(state.userActions, state.cart);
-        setRecommendations(recs);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+
+    api.getProducts()
+      .then((allProducts) => {
+        if (!active) return;
+        setProducts(allProducts);
+        setTrending(allProducts.slice(0, 4));
+      })
+      .catch((error) => {
+        if (active) console.error('Unable to load homepage products:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-    
-    fetchData();
-  }, [state.userActions, state.cart]);
+  }, []);
+
+  useEffect(() => {
+    if (!products.length) return;
+    let active = true;
+
+    getDynamicRecommendations(state.userActions, state.cart, products)
+      .then((items) => {
+        if (active) setRecommendations(items);
+      })
+      .catch((error) => {
+        if (active) {
+          console.error('Unable to build homepage recommendations:', error);
+          setRecommendations([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [products, state.userActions, state.cart]);
 
   return (
     <div className="w-full">
