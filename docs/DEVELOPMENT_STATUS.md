@@ -108,3 +108,12 @@ CI run 263 passed for commit 637ebec3f85f132b887c7df30817ab8f3ed3932e:
 - Frontend production build passed.
 
 A subsequent CI run for the category metadata adjustment is being verified.
+
+
+## Phase 7 — multi-turn context and richer comparisons
+
+- Follow-up intent detection is shared between context resolution and catalog follow-up handling.
+- The backend now walks conversation history backward to recover the most recent substantive product search, skipping earlier follow-up messages. This keeps chained requests such as "cheaper" followed by "more expensive" anchored to the original category.
+- Product comparisons now include catalog price and customer rating (stars and rating count) for both verified products.
+- Integration tests cover chained follow-ups and rating details in comparisons.
+- Changes are limited to `feature/neurocart-upgrade`; no production branch, deployment, or environment changes.
