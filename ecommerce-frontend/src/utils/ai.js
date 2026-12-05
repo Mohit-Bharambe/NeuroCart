@@ -1,33 +1,43 @@
 import { api } from '../services/api';
 
-// Helper to extract intents/entities from text
-function parseQuery(text, products) {
-  const query = text.toLowerCase();
-  let maxPrice = null;
-  let category = null;
+// Deterministic catalog matching used when the AI endpoint/provider is unavailable.
+const STOP_WORDS = new Set([
+  'i', 'want', 'to', 'buy', 'show', 'me', 'find', 'looking', 'for', 'some',
+  'a', 'an', 'the', 'please', 'can', 'you', 'recommend', 'recommendations',
+  'product', 'products', 'under', 'below', 'within', 'less', 'than', 'rupees',
+  'rs', 'inr', 'budget', 'of', 'my', 'best', 'top', 'good'
+]);
 
-  // Extremely basic "NLP" entity extraction
-  const priceMatch = query.match(/under\s*[$€£₹]?\s*(\d+)/) || query.match(/less than\s*[$€£₹]?\s*(\d+)/);
-  if (priceMatch) {
-    maxPrice = parseInt(priceMatch[1], 10);
-  }
-
-  const categories = [...new Set(products.map(p => p.category.toLowerCase()))];
-  for (const c of categories) {
-    if (query.includes(c)) {
-      category = c;
-      break;
-    }
-  }
-  
-  if (query.includes('shoe') || query.includes('sneaker')) category = 'footwear';
-  if (query.includes('computer') || query.includes('laptop')) category = 'computers';
-  if (query.includes('headphone') || query.includes('earbud')) category = 'electronics';
-
-  return { maxPrice, category, original: query };
+function normalizeSearchText(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-// Simulates an LLM recommendation call
+function parseQuery(text) {
+  const query = normalizeSearchText(text);
+  const priceMatch = String(text || '').toLowerCase().match(
+    /(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/i
+  ) || String(text || '').match(/₹\s*([\d,]+)/);
+  const maxPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : null;
+  const terms = query.split(' ').filter((term) => term.length > 1 && !STOP_WORDS.has(term));
+  return { terms, maxPrice: Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : null };
+}
+
+function scoreCatalogProduct(product, terms) {
+  const name = normalizeSearchText(product.name);
+  const keywords = Array.isArray(product.keywords) ? product.keywords : [];
+  const searchableKeywords = keywords.map(normalizeSearchText);
+  const searchable = [name, ...searchableKeywords].join(' ');
+  return terms.reduce((score, term) => {
+    if (name.split(' ').some((word) => word === term || word.startsWith(term) || term.startsWith(word))) {
+      return score + 4;
+    }
+    if (searchableKeywords.some((keyword) => keyword.split(' ').some((word) => word === term || word.startsWith(term) || term.startsWith(word)))) {
+      return score + 3;
+    }
+    return searchable.includes(term) ? score + 1 : score;
+  }, 0);
+}
+
 export const simulateAIRecommendation = async (query, userContext = {}) => {
   const normalizedQuery = String(query || '').trim().toLowerCase();
   const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\s]*$/i.test(normalizedQuery);
@@ -40,38 +50,33 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
   }
 
   const products = await api.getProducts();
+  const intent = parseQuery(query);
+  const ranked = products
+    .map((product) => ({ product, score: scoreCatalogProduct(product, intent.terms) }))
+    .filter(({ product, score }) => score > 0 && (intent.maxPrice === null || product.price <= intent.maxPrice))
+    .sort((a, b) => {
+      const scoreDifference = b.score - a.score;
+      if (scoreDifference !== 0) return scoreDifference;
+      if (/\b(best|top|highest rated)\b/i.test(query)) return (b.product.rating || 0) - (a.product.rating || 0);
+      return a.product.price - b.product.price;
+    })
+    .slice(0, 3)
+    .map(({ product }) => product);
 
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const intent = parseQuery(query, products);
-      let results = products;
+  let response;
+  if (ranked.length) {
+    response = `I found ${ranked.length} catalog match${ranked.length === 1 ? '' : 'es'} for “${query}”. Here are the closest options.`;
+  } else if (intent.maxPrice !== null) {
+    response = `I couldn't find a matching product under ₹${intent.maxPrice.toLocaleString('en-IN')}. Try a higher budget or another product name.`;
+  } else {
+    response = 'I could not find an exact match in the catalog. Try a product name such as socks, shirts, basketball, or toaster.';
+  }
 
-      if (intent.category) {
-        results = results.filter(p => p.category.toLowerCase() === intent.category);
-      }
-      
-      if (intent.maxPrice) {
-        results = results.filter(p => p.price <= intent.maxPrice);
-      } else if (query.includes('best') || query.includes('top')) {
-         // Sort by rating if asking for "best"
-         results.sort((a,b) => b.rating - a.rating);
-      }
-
-      // If user context exists (e.g. recently viewed), we could boost related items, but let's keep it simple
-      const recommended = results.slice(0, 3);
-      
-      let reasoning = `Based on your request for "${query}"`;
-      if (intent.category) reasoning += ` in the ${intent.category} category`;
-      if (intent.maxPrice) reasoning += ` under ₹${intent.maxPrice}`;
-      reasoning += `. I found ${recommended.length} great option(s) for you.`;
-
-      resolve({
-        response: reasoning,
-        products: recommended,
-        filtersApplied: intent
-      });
-    }, 1200); // Simulate "thinking" time
-  });
+  return {
+    response,
+    products: ranked,
+    filtersApplied: { maxPrice: intent.maxPrice, terms: intent.terms }
+  };
 };
 
 // Generates dynamic homepage recommendations based on user actions
