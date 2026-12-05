@@ -17,10 +17,10 @@ const CATEGORIES = [
 ];
 
 const TRUST_BADGES = [
-  { icon: Truck, title: 'Free Shipping', desc: 'On orders over ₹499', color: 'text-blue-500', bg: 'bg-blue-50' },
-  { icon: HeadphonesIcon, title: '24/7 Support', desc: 'Round the clock help', color: 'text-emerald-500', bg: 'bg-emerald-50' },
-  { icon: ShieldCheck, title: 'Secure Payment', desc: '256-bit SSL encryption', color: 'text-purple-500', bg: 'bg-purple-50' },
-  { icon: RotateCcw, title: 'Easy Returns', desc: '30-day return policy', color: 'text-amber-500', bg: 'bg-amber-50' },
+  { icon: Monitor, title: 'Product Discovery', desc: 'Explore the live product catalog', color: 'text-blue-500', bg: 'bg-blue-50' },
+  { icon: Sparkles, title: 'AI Recommendations', desc: 'Suggestions informed by your activity', color: 'text-emerald-500', bg: 'bg-emerald-50' },
+  { icon: RotateCcw, title: 'Cart Management', desc: 'Update quantities and saved items', color: 'text-purple-500', bg: 'bg-purple-50' },
+  { icon: ShieldCheck, title: 'Demo Checkout', desc: 'Place test orders with simulated payment', color: 'text-amber-500', bg: 'bg-amber-50' },
 ];
 
 const fadeInUp = {
@@ -326,18 +326,14 @@ export const Home = () => {
               Stay Ahead of the Curve
             </h2>
             <p className="text-gray-300 max-w-xl mx-auto mb-8 leading-relaxed">
-              Get exclusive deals, early access to new arrivals, and AI-powered product recommendations delivered to your inbox.
+              Explore the catalog, discover personalized recommendations, and try the complete shopping flow.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 bg-white/10 backdrop-blur border border-white/20 rounded-full py-3.5 px-6 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-transparent transition-all"
-              />
-              <button className="bg-white hover:bg-gray-100 text-primary font-bold px-8 py-3.5 rounded-full transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                Subscribe <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+            <Link
+              to="/shop"
+              className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-100 text-primary font-bold px-8 py-3.5 rounded-full transition-all hover:shadow-lg hover:-translate-y-0.5"
+            >
+              Explore Products <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </motion.div>
       </section>
