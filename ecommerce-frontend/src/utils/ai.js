@@ -23,18 +23,23 @@ function parseQuery(text) {
 }
 
 function scoreCatalogProduct(product, terms) {
-  const name = normalizeSearchText(product.name);
+  const nameWords = normalizeSearchText(product.name).split(' ').filter(Boolean);
   const keywords = Array.isArray(product.keywords) ? product.keywords : [];
-  const searchableKeywords = keywords.map(normalizeSearchText);
-  const searchable = [name, ...searchableKeywords].join(' ');
+  const keywordWords = keywords
+    .flatMap((keyword) => normalizeSearchText(keyword).split(' '))
+    .filter(Boolean);
+
+  // Match complete words (or a query prefix such as "sock" -> "socks").
+  // Avoid reverse-prefix and substring matches: they create unrelated results
+  // such as "shorts" or generic clothing items for a "socks" query.
   return terms.reduce((score, term) => {
-    if (name.split(' ').some((word) => word === term || word.startsWith(term) || term.startsWith(word))) {
-      return score + 4;
+    if (nameWords.some((word) => word === term || word.startsWith(term))) {
+      return score + 5;
     }
-    if (searchableKeywords.some((keyword) => keyword.split(' ').some((word) => word === term || word.startsWith(term) || term.startsWith(word)))) {
+    if (keywordWords.some((word) => word === term || word.startsWith(term))) {
       return score + 3;
     }
-    return searchable.includes(term) ? score + 1 : score;
+    return score;
   }, 0);
 }
 
