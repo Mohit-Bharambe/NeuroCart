@@ -115,7 +115,14 @@ export const AIChatbot = () => {
         const status = apiError.response?.status;
         const canUseCatalogFallback = !apiError.response || status === 404 || status >= 500;
         if (!canUseCatalogFallback) throw apiError;
-        aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
+        const previousRecommendation = [...messages].reverse().find(
+          (message) => message.role === 'ai' && Array.isArray(message.products) && message.products.length > 0
+        );
+        aiResponse = await simulateAIRecommendation(userQuery, {
+          cart: state.cart,
+          recent: state.recentlyViewed,
+          previousProducts: previousRecommendation?.products || []
+        });
         usedCatalogFallback = true;
       }
       setMessages(prev => [...prev, {
