@@ -132,8 +132,13 @@ export function AppProvider({ children }) {
 
     let active = true;
     api.getCurrentUser()
-      .then((user) => {
-        if (active) dispatch({ type: 'SET_USER', payload: user });
+      .then(async (user) => {
+        if (!active) return;
+        dispatch({ type: 'SET_USER', payload: user });
+        // The server cart is authoritative for signed-in users. Refresh it on
+        // every restored session so cached guest/stale cart data cannot linger.
+        const serverCart = await api.getCart();
+        if (active) dispatch({ type: 'SET_CART', payload: serverCart });
       })
       .catch((error) => {
         if (active && error.response?.status === 401) {
