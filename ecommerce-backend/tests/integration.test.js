@@ -147,12 +147,19 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     priceCents: 45000,
     keywords: ['running shoes', 'footwear']
   });
-  await Product.create({
+  const premiumShoe = await Product.create({
     name: 'Premium Running Shoes',
     image: 'images/premium-shoes.png',
     rating: { stars: 4.8, count: 90 },
     priceCents: 125000,
     keywords: ['running shoes', 'footwear']
+  });
+  const trailShoe = await Product.create({
+    name: 'Trail Running Shoes',
+    image: 'images/trail-shoes.png',
+    rating: { stars: 4.6, count: 42 },
+    priceCents: 70000,
+    keywords: ['running shoes', 'footwear', 'trail']
   });
   const budgetResults = await request('/api/ai/chat', {
     method: 'POST',
@@ -168,12 +175,45 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     method: 'POST',
     body: {
       message: 'show me cheaper ones',
-      history: [{ role: 'user', content: 'I am looking for running shoes' }]
+      history: [{ role: 'user', content: 'I am looking for running shoes' }],
+      previousProducts: [{ id: premiumShoe.id }]
     }
   });
   assert.equal(contextualResults.status, 200);
-  assert.ok(contextualResults.body.products.length > 0, JSON.stringify(contextualResults.body));
-  assert.ok(contextualResults.body.products.every((item) => item.keywords.includes('running shoes')));
+  assert.deepEqual(contextualResults.body.products.map((item) => item.id), [budgetShoe.id]);
+
+  const expensiveFollowUp = await request('/api/ai/chat', {
+    method: 'POST',
+    body: {
+      message: 'show me more expensive ones',
+      history: [{ role: 'user', content: 'I am looking for running shoes' }],
+      previousProducts: [{ id: budgetShoe.id }]
+    }
+  });
+  assert.equal(expensiveFollowUp.status, 200);
+  assert.deepEqual(expensiveFollowUp.body.products.map((item) => item.id), [trailShoe.id, premiumShoe.id]);
+
+  const moreFollowUp = await request('/api/ai/chat', {
+    method: 'POST',
+    body: {
+      message: 'show more options',
+      history: [{ role: 'user', content: 'I am looking for running shoes' }],
+      previousProducts: [{ id: budgetShoe.id }, { id: premiumShoe.id }]
+    }
+  });
+  assert.equal(moreFollowUp.status, 200);
+  assert.deepEqual(moreFollowUp.body.products.map((item) => item.id), [trailShoe.id]);
+
+  const compareFollowUp = await request('/api/ai/chat', {
+    method: 'POST',
+    body: {
+      message: 'compare first two',
+      previousProducts: [{ id: budgetShoe.id }, { id: premiumShoe.id }]
+    }
+  });
+  assert.equal(compareFollowUp.status, 200);
+  assert.deepEqual(compareFollowUp.body.products.map((item) => item.id), [budgetShoe.id, premiumShoe.id]);
+  assert.match(compareFollowUp.body.response, /Comparison:/);
 
   const noBudgetResults = await request('/api/ai/chat', {
     method: 'POST',
