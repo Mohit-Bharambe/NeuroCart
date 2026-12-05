@@ -52,7 +52,15 @@ app.use('/api/payment-summary', paymentSummaryRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/ai', aiRoutes);
 
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
+// Readiness probe: a healthy process with an unavailable database is not ready.
+app.get('/health', async (req, res) => {
+  try {
+    await sequelize.authenticate();
+    return res.status(200).json({ status: 'ok', database: 'connected' });
+  } catch {
+    return res.status(503).json({ status: 'error', database: 'disconnected' });
+  }
+});
 
 /* eslint-disable no-unused-vars */
 app.use((err, req, res, next) => {
