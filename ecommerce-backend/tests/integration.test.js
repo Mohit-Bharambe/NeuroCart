@@ -254,4 +254,30 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     body: { shippingAddress: address }
   });
   assert.equal(emptyCartOrder.status, 400);
+
+  const firstSync = await request('/api/cart-items/sync', {
+    token: first.token,
+    method: 'POST',
+    body: { items: [{ productId: product.id, quantity: 3 }, { productId: unownedProduct.id, quantity: 1 }] }
+  });
+  assert.equal(firstSync.status, 200);
+  assert.equal(firstSync.body.length, 2);
+
+  const retrySync = await request('/api/cart-items/sync', {
+    token: first.token,
+    method: 'POST',
+    body: { items: [{ productId: product.id, quantity: 3 }, { productId: unownedProduct.id, quantity: 1 }] }
+  });
+  assert.equal(retrySync.status, 200);
+  assert.equal(retrySync.body.length, 2);
+  assert.equal(retrySync.body.find((item) => item.productId === product.id).quantity, 3);
+  assert.equal(retrySync.body.find((item) => item.productId === unownedProduct.id).quantity, 1);
+
+  const invalidSync = await request('/api/cart-items/sync', {
+    token: first.token,
+    method: 'POST',
+    body: { items: [{ productId: 'missing-product', quantity: 1 }] }
+  });
+  assert.equal(invalidSync.status, 400);
+  assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 2);
 });
