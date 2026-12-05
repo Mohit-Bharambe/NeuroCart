@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { api } from '../services/api';
 import { CheckCircle2, Loader2, Tag } from 'lucide-react';
@@ -10,28 +10,107 @@ export const Checkout = () => {
   const [success, setSuccess] = useState(false);
   const [coupon, setCoupon] = useState('');
   const [discount, setDiscount] = useState(0);
+  const [paymentOutcome, setPaymentOutcome] = useState('success');
+  const [error, setError] = useState('');
+  const [orderId, setOrderId] = useState('');
+  const [orderTotal, setOrderTotal] = useState(0);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState('');
+
+  useEffect(() => {
+    if (!state.token) {
+      setSummaryLoading(false);
+      return;
+    }
+
+    let active = true;
+    setSummaryLoading(true);
+    setSummaryError('');
+    api.getPaymentSummary()
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch(() => {
+        if (active) {
+          setSummary(null);
+          setSummaryError('Could not load the latest order total. Please refresh and try again.');
+        }
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [state.token, state.cart]);
+
+  const retrySummary = async () => {
+    setSummaryLoading(true);
+    setSummaryError('');
+    try {
+      const data = await api.getPaymentSummary();
+      setSummary(data);
+    } catch {
+      setSummary(null);
+      setSummaryError('Could not load the latest order total. Please try again.');
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const total = subtotal - (subtotal * discount);
+  const productCostCents = summary?.productCostCents ?? Math.round(subtotal * 100);
+  const shippingCostCents = summary?.shippingCostCents ?? 0;
+  const beforeTaxCents = summary
+    ? summary.totalCostBeforeTaxCents
+    : productCostCents + shippingCostCents;
+  const discountCents = discount > 0
+    ? beforeTaxCents - Math.round(beforeTaxCents * (1 - discount))
+    : 0;
+  const discountedCents = beforeTaxCents - discountCents;
+  const taxCents = Math.round(discountedCents * 0.1);
+  const totalCents = discountedCents + taxCents;
+  const total = totalCents / 100;
 
   const applyCoupon = () => {
-    if (coupon.toUpperCase() === 'NEURO20') {
+    if (coupon.trim().toUpperCase() === 'NEURO20') {
       setDiscount(0.20);
+      setError('');
       dispatch({ type: 'LOG_ACTION', payload: { type: 'apply_coupon', value: 'NEURO20' } });
     } else {
-      alert('Invalid coupon code. Try NEURO20.');
+      setDiscount(0);
+      setError('Invalid coupon code. Try NEURO20.');
     }
   };
 
   const handleCheckout = async (e) => {
     e.preventDefault();
+    setError('');
+    if (paymentOutcome === 'failure') {
+      setError('Simulated payment declined. Your cart is safe; choose Success to try again.');
+      return;
+    }
+
+    const formData = new FormData(e.currentTarget);
+    const shippingAddress = {
+      fullName: `${formData.get('firstName')} ${formData.get('lastName')}`.trim(),
+      address: formData.get('address'),
+      city: formData.get('city'),
+      postalCode: formData.get('postalCode')
+    };
+
     setLoading(true);
     try {
-      await api.submitOrder(state.cart);
+      const order = await api.submitOrder({
+        shippingAddress,
+        couponCode: discount > 0 ? coupon.toUpperCase() : ''
+      });
+      setOrderId(order.id);
+      setOrderTotal(order.totalCostCents / 100);
+      dispatch({ type: 'SET_CART', payload: [] });
       setSuccess(true);
-      // Empty cart in real app, here we just show success state
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.error || 'Order could not be placed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -42,10 +121,27 @@ export const Checkout = () => {
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
         <CheckCircle2 className="w-24 h-24 text-green-500 mb-6" />
         <h1 className="text-4xl font-bold mb-4">Order Confirmed!</h1>
-        <p className="text-gray-500 mb-8 max-w-md">Thank you for your purchase. Your AI-curated items will be shipped shortly.</p>
-        <Link to="/" className="bg-primary text-white px-8 py-3 rounded-full font-bold hover:bg-gray-800 transition-colors">
-          Return Home
-        </Link>
+        <p className="text-gray-500 mb-2 max-w-md">Your simulated payment was successful. Your order is now saved.</p>
+        <p className="text-sm text-gray-600 mb-1">Order ID: {orderId}</p>
+        <p className="font-bold text-lg mb-8">Paid: ₹{orderTotal.toFixed(2)}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link to="/orders" className="bg-primary text-white px-8 py-3 rounded-full font-bold hover:bg-gray-800 transition-colors">
+            View Orders
+          </Link>
+          <Link to="/" className="border border-gray-300 text-gray-700 px-8 py-3 rounded-full font-bold hover:bg-gray-50 transition-colors">
+            Return Home
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!state.token) {
+    return (
+      <div className="text-center py-32 px-6">
+        <h1 className="text-3xl font-bold mb-4">Sign in to checkout</h1>
+        <p className="text-gray-500 mb-6">Your guest cart will be merged into your account after sign in.</p>
+        <Link to="/login" className="text-accent hover:underline font-semibold">Sign in to continue</Link>
       </div>
     );
   }
@@ -65,34 +161,47 @@ export const Checkout = () => {
         <h1 className="text-3xl font-bold mb-8">Checkout</h1>
         
         <form onSubmit={handleCheckout} className="space-y-8">
+          {error && <div role="alert" className="bg-red-50 text-red-700 border border-red-100 rounded-xl p-4">{error}</div>}
+          {summaryError && (
+            <div role="alert" className="bg-amber-50 text-amber-800 border border-amber-100 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <span>{summaryError}</span>
+              <button type="button" onClick={retrySummary} disabled={summaryLoading} className="font-semibold underline underline-offset-2 disabled:opacity-50">
+                {summaryLoading ? 'Retrying…' : 'Retry summary'}
+              </button>
+            </div>
+          )}
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
             <h2 className="text-xl font-bold mb-4">Shipping Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input required type="text" placeholder="First Name" className="w-full border border-gray-200 rounded-lg p-3" />
-              <input required type="text" placeholder="Last Name" className="w-full border border-gray-200 rounded-lg p-3" />
-              <input required type="text" placeholder="Address" className="w-full border border-gray-200 rounded-lg p-3 sm:col-span-2" />
-              <input required type="text" placeholder="City" className="w-full border border-gray-200 rounded-lg p-3" />
-              <input required type="text" placeholder="Postal Code" className="w-full border border-gray-200 rounded-lg p-3" />
+              <input required name="firstName" type="text" placeholder="First Name" className="w-full border border-gray-200 rounded-lg p-3" />
+              <input required name="lastName" type="text" placeholder="Last Name" className="w-full border border-gray-200 rounded-lg p-3" />
+              <input required name="address" type="text" placeholder="Address" className="w-full border border-gray-200 rounded-lg p-3 sm:col-span-2" />
+              <input required name="city" type="text" placeholder="City" className="w-full border border-gray-200 rounded-lg p-3" />
+              <input required name="postalCode" type="text" placeholder="Postal Code" className="w-full border border-gray-200 rounded-lg p-3" />
             </div>
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-            <h2 className="text-xl font-bold mb-4">Payment Method (Fake)</h2>
-            <div className="space-y-4">
-              <input required type="text" placeholder="Card Number" className="w-full border border-gray-200 rounded-lg p-3" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input required type="text" placeholder="MM/YY" className="w-full border border-gray-200 rounded-lg p-3" />
-                <input required type="text" placeholder="CVC" className="w-full border border-gray-200 rounded-lg p-3" />
-              </div>
+            <h2 className="text-xl font-bold mb-2">Payment Simulation</h2>
+            <p className="text-sm text-gray-500 mb-4">No real card details or payment gateway are used.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="flex items-center gap-3 border rounded-xl p-4 cursor-pointer">
+                <input type="radio" name="paymentOutcome" value="success" checked={paymentOutcome === 'success'} onChange={() => setPaymentOutcome('success')} />
+                <span className="font-medium">Simulate success</span>
+              </label>
+              <label className="flex items-center gap-3 border rounded-xl p-4 cursor-pointer">
+                <input type="radio" name="paymentOutcome" value="failure" checked={paymentOutcome === 'failure'} onChange={() => setPaymentOutcome('failure')} />
+                <span className="font-medium">Simulate failure</span>
+              </label>
             </div>
           </div>
 
           <button 
             type="submit" 
-            disabled={loading}
+            disabled={loading || summaryLoading || !summary}
             className="w-full bg-primary hover:bg-gray-800 text-white py-4 rounded-xl font-bold text-lg shadow-xl flex justify-center items-center gap-2"
           >
-            {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : `Pay ₹${total.toFixed(2)}`}
+            {loading || summaryLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : `Pay ₹${total.toFixed(2)}`}
           </button>
         </form>
       </div>
@@ -121,27 +230,35 @@ export const Checkout = () => {
                 <input 
                   type="text" 
                   value={coupon}
-                  onChange={e => setCoupon(e.target.value)}
+                  onChange={e => {
+                    setCoupon(e.target.value);
+                    setDiscount(0);
+                    setError('');
+                  }}
                   placeholder="Coupon code (Try NEURO20)" 
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 pl-9 pr-4 text-sm"
                 />
               </div>
-              <button onClick={applyCoupon} className="bg-gray-900 text-white px-4 rounded-lg text-sm font-medium hover:bg-black">Apply</button>
+              <button type="button" onClick={applyCoupon} className="bg-gray-900 text-white px-4 rounded-lg text-sm font-medium hover:bg-black">Apply</button>
             </div>
 
             <div className="space-y-2 text-sm text-gray-600 mb-4">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>₹{subtotal.toFixed(2)}</span>
+                <span>₹{(summary ? summary.productCostCents / 100 : subtotal).toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Shipping</span>
-                <span className="text-green-500">Free</span>
+                <span>₹{((summary?.shippingCostCents || 0) / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Estimated tax (10%)</span>
+                <span>₹{(taxCents / 100).toFixed(2)}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-green-500 font-medium">
                   <span>Discount (20%)</span>
-                  <span>-₹{(subtotal * discount).toFixed(2)}</span>
+                  <span>-₹{(discountCents / 100).toFixed(2)}</span>
                 </div>
               )}
             </div>

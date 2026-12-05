@@ -3,97 +3,140 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { DeliveryOption } from '../models/DeliveryOption.js';
 import { CartItem } from '../models/CartItem.js';
+import { requireAuth } from '../middleware/auth.js';
+import { sequelize } from '../models/index.js';
 
 const router = express.Router();
+router.use(requireAuth);
 
-router.get('/', async (req, res) => {
-  const expand = req.query.expand;
-  let orders = await Order.unscoped().findAll({ order: [['orderTimeMs', 'DESC']] }); // Sort by most recent
+async function expandOrderProducts(order) {
+  const products = await Promise.all(order.products.map(async (item) => ({
+    ...item,
+    product: await Product.findByPk(item.productId)
+  })));
+  return { ...order.toJSON(), products };
+}
 
-  if (expand === 'products') {
-    orders = await Promise.all(orders.map(async (order) => {
-      const products = await Promise.all(order.products.map(async (product) => {
-        const productDetails = await Product.findByPk(product.productId);
+router.get('/', async (req, res, next) => {
+  try {
+    let orders = await Order.findAll({
+      where: { userId: req.user.id },
+      order: [['orderTimeMs', 'DESC']]
+    });
+
+    if (req.query.expand === 'products') {
+      orders = await Promise.all(orders.map(expandOrderProducts));
+    }
+    return res.json(orders);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/', async (req, res, next) => {
+  try {
+    const shippingAddress = req.body.shippingAddress;
+    const requiredAddressFields = ['fullName', 'address', 'city', 'postalCode'];
+    if (!shippingAddress || requiredAddressFields.some((field) =>
+      typeof shippingAddress[field] !== 'string' || !shippingAddress[field].trim()
+    )) {
+      return res.status(400).json({ error: 'Complete shipping details are required' });
+    }
+    if (requiredAddressFields.some((field) => shippingAddress[field].trim().length > 180)) {
+      return res.status(400).json({ error: 'Shipping details are too long' });
+    }
+    const couponCode = typeof req.body.couponCode === 'string'
+      ? req.body.couponCode.trim().toUpperCase()
+      : '';
+    if (couponCode && couponCode !== 'NEURO20') {
+      return res.status(400).json({ error: 'Invalid coupon code' });
+    }
+
+    const createOrderForUser = async (transaction = null) => {
+      const transactionOptions = transaction ? { transaction } : {};
+      const cartItems = await CartItem.findAll({
+        where: { userId: req.user.id },
+        ...transactionOptions
+      });
+
+      if (cartItems.length === 0) {
+        const error = new Error('Cart is empty');
+        error.status = 400;
+        throw error;
+      }
+
+      let totalCostCents = 0;
+      const products = await Promise.all(cartItems.map(async (item) => {
+        const product = await Product.findByPk(item.productId, transactionOptions);
+        const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId, transactionOptions);
+        if (!product || !deliveryOption) {
+          const error = new Error('A cart item references an unavailable product or delivery option');
+          error.status = 400;
+          throw error;
+        }
+
+        totalCostCents += (product.priceCents * item.quantity) + deliveryOption.priceCents;
         return {
-          ...product,
-          product: productDetails
+          productId: item.productId,
+          quantity: item.quantity,
+          estimatedDeliveryTimeMs: Date.now() + deliveryOption.deliveryDays * 24 * 60 * 60 * 1000
         };
       }));
-      return {
-        ...order.toJSON(),
+
+      if (couponCode === 'NEURO20') totalCostCents = Math.round(totalCostCents * 0.8);
+      totalCostCents = Math.round(totalCostCents * 1.1);
+      const createdOrder = await Order.create({
+        userId: req.user.id,
+        shippingAddress,
+        paymentStatus: 'simulated_success',
+        orderTimeMs: Date.now(),
+        totalCostCents,
         products
-      };
-    }));
-  }
+      }, transactionOptions);
 
-  res.json(orders);
-});
+      try {
+        await CartItem.destroy({
+          where: { userId: req.user.id },
+          ...transactionOptions
+        });
+      } catch (error) {
+        // SQLite's sql.js adapter does not provide reliable transaction
+        // semantics; compensate by removing the order if cart clearing fails.
+        if (!transaction) await createdOrder.destroy();
+        throw error;
+      }
 
-router.post('/', async (req, res) => {
-  const cartItems = await CartItem.findAll();
-
-  if (cartItems.length === 0) {
-    return res.status(400).json({ error: 'Cart is empty' });
-  }
-
-  let totalCostCents = 0;
-  const products = await Promise.all(cartItems.map(async (item) => {
-    const product = await Product.findByPk(item.productId);
-    if (!product) {
-      throw new Error(`Product not found: ${item.productId}`);
-    }
-    const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId);
-    if (!deliveryOption) {
-      throw new Error(`Invalid delivery option: ${item.deliveryOptionId}`);
-    }
-    const productCost = product.priceCents * item.quantity;
-    const shippingCost = deliveryOption.priceCents;
-    totalCostCents += productCost + shippingCost;
-    const estimatedDeliveryTimeMs = Date.now() + deliveryOption.deliveryDays * 24 * 60 * 60 * 1000;
-    return {
-      productId: item.productId,
-      quantity: item.quantity,
-      estimatedDeliveryTimeMs
+      return createdOrder;
     };
-  }));
 
-  totalCostCents = Math.round(totalCostCents * 1.1);
+    const order = sequelize.getDialect() === 'sqlite'
+      ? await createOrderForUser()
+      : await sequelize.transaction(createOrderForUser);
 
-  const order = await Order.create({
-    orderTimeMs: Date.now(),
-    totalCostCents,
-    products
-  });
-
-  await CartItem.destroy({ where: {} });
-
-  res.status(201).json(order);
-});
-
-router.get('/:orderId', async (req, res) => {
-  const { orderId } = req.params;
-  const expand = req.query.expand;
-
-  let order = await Order.findByPk(orderId);
-  if (!order) {
-    return res.status(404).json({ error: 'Order not found' });
-  }
-
-  if (expand === 'products') {
-    const products = await Promise.all(order.products.map(async (product) => {
-      const productDetails = await Product.findByPk(product.productId);
-      return {
-        ...product,
-        product: productDetails
-      };
-    }));
-    order = {
+    return res.status(201).json({
       ...order.toJSON(),
-      products
-    };
+      payment: { provider: 'simulation', status: 'success' }
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    return next(error);
   }
+});
 
-  res.json(order);
+router.get('/:orderId', async (req, res, next) => {
+  try {
+    let order = await Order.findOne({
+      where: { id: req.params.orderId, userId: req.user.id }
+    });
+
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (req.query.expand === 'products') {
+      order = await expandOrderProducts(order);
+    }
+    return res.json(order);
+  } catch (error) {
+    return next(error);
+  }
 });
 
 export default router;

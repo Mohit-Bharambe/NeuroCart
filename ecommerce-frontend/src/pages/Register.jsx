@@ -10,19 +10,31 @@ export const Register = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const { dispatch } = useAppContext();
+  const { state, dispatch } = useAppContext();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    let data;
     try {
-      const data = await api.register(name, email, password);
-      dispatch({ type: 'LOGIN', payload: data });
-      navigate('/');
+      data = await api.register(name, email, password);
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed.');
+      setLoading(false);
+      return;
+    }
+
+    dispatch({ type: 'LOGIN', payload: data });
+    localStorage.setItem('token', data.token);
+
+    try {
+      await api.syncCart(state.cart);
+      dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      navigate('/');
+    } catch (syncError) {
+      setError('You are signed in, but some guest cart items could not be synced. Your account is active; please review your cart before checkout.');
     } finally {
       setLoading(false);
     }
