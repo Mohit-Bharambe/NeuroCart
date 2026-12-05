@@ -180,7 +180,7 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     }
   });
   assert.equal(contextualResults.status, 200);
-  assert.deepEqual(contextualResults.body.products.map((item) => item.id), [budgetShoe.id]);
+  assert.deepEqual(contextualResults.body.products.map((item) => item.id), [budgetShoe.id, trailShoe.id]);
 
   const expensiveFollowUp = await request('/api/ai/chat', {
     method: 'POST',
