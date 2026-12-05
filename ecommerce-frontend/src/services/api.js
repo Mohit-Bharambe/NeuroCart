@@ -116,6 +116,11 @@ export const api = {
     }).filter(Boolean);
   },
 
+  syncCart: async (items = []) => {
+    const response = await axios.post('/api/cart-items/sync', { items });
+    return response.data;
+  },
+
   addCartItem: async (productId, quantity = 1) => {
     const response = await axios.post('/api/cart-items', { productId, quantity });
     return response.data;
