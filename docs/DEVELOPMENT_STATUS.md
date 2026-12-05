@@ -7,7 +7,7 @@ Last updated: 2026-12-05
 - Repository: Mohit-Bharambe/NeuroCart
 - Active development branch: feature/neurocart-upgrade
 - Production branch: main (do not modify directly)
-- The development branch was verified to be 164 commits ahead of main and 0 commits behind at the time of this update.
+- The development branch was verified to be 171 commits ahead of main and 0 commits behind at the time of this update.
 - Production deployment, production environment changes, PR merge, and database changes remain unauthorized.
 
 ## Implemented application areas
@@ -113,7 +113,20 @@ A subsequent CI run for the category metadata adjustment is being verified.
 ## Phase 7 — multi-turn context and richer comparisons
 
 - Follow-up intent detection is shared between context resolution and catalog follow-up handling.
-- The backend now walks conversation history backward to recover the most recent substantive product search, skipping earlier follow-up messages. This keeps chained requests such as "cheaper" followed by "more expensive" anchored to the original category.
+- The backend walks conversation history backward to recover the most recent substantive product search, skipping earlier follow-up messages. This keeps chained requests such as "cheaper" followed by "more expensive" anchored to the original category.
 - Product comparisons now include catalog price and customer rating (stars and rating count) for both verified products.
 - Integration tests cover chained follow-ups and rating details in comparisons.
 - Changes are limited to `feature/neurocart-upgrade`; no production branch, deployment, or environment changes.
+
+
+## Phase 8 — matching correctness and test isolation
+
+- Backend matching uses normalized exact tokens and plural normalization rather than substring matching, preventing false positives such as `ball` matching `ballet` and `men` matching `women`.
+- Regression tests cover gender-token boundaries, exact socks/shirt matching, and budget enforcement.
+- The chatbot now loads the complete product catalog; the former 80-product cap has been removed so later catalog entries remain discoverable.
+- Follow-up handling supports comparing prior recommendations, cheaper and more expensive alternatives, the most expensive matching item, additional options, and color filtering (black, white, red, blue, green) within the previous recommendations.
+- Greeting whitespace matching uses the correct whitespace regex.
+- Integration tests use the in-memory sql.js database without writing `database.sqlite`; the SQLite persistence hook is disabled when `NODE_ENV=test`.
+- Added a regression that places a matching product beyond the former 80-item cutoff and confirms it is returned.
+- No category database column was introduced: the current product schema does not define one, so category browsing remains based on catalog keywords until a deliberate schema migration is designed.
+- Verification is pending for the latest code commit; do not treat this phase as complete until CI finishes successfully.
