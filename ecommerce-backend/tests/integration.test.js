@@ -214,6 +214,25 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.equal(compareFollowUp.status, 200);
   assert.deepEqual(compareFollowUp.body.products.map((item) => item.id), [budgetShoe.id, premiumShoe.id]);
   assert.match(compareFollowUp.body.response, /Comparison:/);
+  assert.match(compareFollowUp.body.response, /4\.2\/5/);
+  assert.match(compareFollowUp.body.response, /4\.8\/5/);
+
+  // Consecutive follow-ups must retain the original product search, not search for "cheaper ones".
+  const multiTurnFollowUp = await request('/api/ai/chat', {
+    method: 'POST',
+    body: {
+      message: 'show me more expensive ones',
+      history: [
+        { role: 'user', content: 'I am looking for running shoes' },
+        { role: 'assistant', content: 'Here are running shoes.' },
+        { role: 'user', content: 'show me cheaper ones' },
+        { role: 'assistant', content: 'Here are lower-priced alternatives.' }
+      ],
+      previousProducts: [{ id: budgetShoe.id }]
+    }
+  });
+  assert.equal(multiTurnFollowUp.status, 200);
+  assert.deepEqual(multiTurnFollowUp.body.products.map((item) => item.id), [trailShoe.id, premiumShoe.id]);
 
   const noBudgetResults = await request('/api/ai/chat', {
     method: 'POST',
