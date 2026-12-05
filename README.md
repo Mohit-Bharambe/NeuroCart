@@ -5,7 +5,7 @@
 - Live frontend: https://neurocart-app.vercel.app/
 - Backend API: https://neurocart-backend.onrender.com
 - Deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
-- AI chat architecture: [ecommerce-backend/docs/ai-chat.md](ecommerce-backend/docs/ai-chat.md)
+- AI chat architecture: [ecommerce-backend/documentation/AI_CHAT.md](ecommerce-backend/docs/ai-chat.md)
 
 NeuroCart demonstrates a complete shopping journey with a catalog, product search and filters, accounts, cart synchronization, checkout, order history and a catalog-grounded AI shopping assistant. Checkout uses **simulated payment only**; no real payment gateway is connected.
 
