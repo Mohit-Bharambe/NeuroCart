@@ -39,12 +39,13 @@ function scoreCatalogProduct(product, terms) {
     .flatMap((keyword) => normalizeSearchText(keyword).split(' '))
     .filter(Boolean)
     .map(normalizeToken);
+  const categoryWords = normalizeSearchText(product.category).split(' ').filter(Boolean).map(normalizeToken);
 
-  // Compare normalized whole words only. This prevents "ball" matching
-  // "ballet", while still allowing singular/plural searches to match.
+  // Exact normalized tokens prevent collisions such as "ball" and "ballet".
   return terms.reduce((score, term) => {
     if (nameWords.includes(term)) return score + 5;
     if (keywordWords.includes(term)) return score + 3;
+    if (categoryWords.includes(term)) return score + 2;
     return score;
   }, 0);
 }
@@ -110,6 +111,14 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
   }
 
   const intent = parseQuery(query);
+  if (intent.terms.length === 0) {
+    return {
+      response: 'I can help with that! Tell me a product name or category (for example, electronics, clothing, or home appliances), and optionally your budget.',
+      products: [],
+      filtersApplied: { needsClarification: true, maxPrice: intent.maxPrice }
+    };
+  }
+
   const ranked = products
     .map((product) => ({ product, score: scoreCatalogProduct(product, intent.terms) }))
     .filter(({ product, score }) => score > 0 && (intent.maxPrice === null || product.price <= intent.maxPrice))
