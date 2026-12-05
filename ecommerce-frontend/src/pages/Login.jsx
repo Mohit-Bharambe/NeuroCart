@@ -29,9 +29,7 @@ export const Login = () => {
     localStorage.setItem('token', data.token);
 
     try {
-      for (const item of state.cart) {
-        await api.addCartItem(item.productId || item.id, Math.min(item.quantity || 1, 10));
-      }
+      await api.syncCart(state.cart);
       dispatch({ type: 'SET_CART', payload: await api.getCart() });
       navigate('/');
     } catch (syncError) {
