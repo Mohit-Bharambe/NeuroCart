@@ -75,8 +75,8 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
 };
 
 // Generates dynamic homepage recommendations based on user actions
-export const getDynamicRecommendations = async (userActions, currentCart) => {
-    const products = await api.getProducts();
+export const getDynamicRecommendations = async (userActions = [], currentCart = [], catalog = null) => {
+    const products = Array.isArray(catalog) ? catalog : await api.getProducts();
     const categoriesInteracted = new Set();
     
     userActions.forEach(action => {
