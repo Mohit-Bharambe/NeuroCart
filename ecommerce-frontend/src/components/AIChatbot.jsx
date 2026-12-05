@@ -91,7 +91,7 @@ export const AIChatbot = () => {
     setInput('');
     setIsTyping(true);
 
-    const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\\s]*$/i.test(userQuery);
+    const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\s]*$/i.test(userQuery);
     if (isGreeting) {
       setMessages(prev => [...prev, {
         role: 'ai',
