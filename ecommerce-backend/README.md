@@ -15,3 +15,7 @@ This is the backend for the [ecommerce-project](https://github.com/SuperSimpleDe
 
 ## Troubleshooting
 If you run into issues, see the [troubleshooting steps](troubleshooting.md).
+
+
+## AI Shopping Assistant
+See [AI chat provider configuration, API usage, conversation history, and catalog safeguards](documentation/AI_CHAT.md).
