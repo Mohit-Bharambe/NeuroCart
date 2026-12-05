@@ -20,7 +20,7 @@ export const Shop = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   useEffect(() => {
-    if (state.searchQuery !== query) setQuery(state.searchQuery);
+    setQuery(state.searchQuery || '');
   }, [state.searchQuery]);
 
   useEffect(() => {
