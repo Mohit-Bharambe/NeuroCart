@@ -106,8 +106,12 @@ export const AIChatbot = () => {
       const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
       let aiResponse;
       let usedCatalogFallback = false;
+      const previousRecommendation = [...messages].reverse().find(
+        (message) => message.role === 'ai' && Array.isArray(message.products) && message.products.length > 0
+      );
+      const previousProducts = previousRecommendation?.products || [];
       try {
-        aiResponse = await api.chatWithAI(userQuery, history);
+        aiResponse = await api.chatWithAI(userQuery, history, previousProducts);
       } catch (apiError) {
         // A preview may use an older backend without /api/ai/chat. Network
         // failures, missing routes and temporary server errors should degrade
@@ -115,13 +119,10 @@ export const AIChatbot = () => {
         const status = apiError.response?.status;
         const canUseCatalogFallback = !apiError.response || status === 404 || status >= 500;
         if (!canUseCatalogFallback) throw apiError;
-        const previousRecommendation = [...messages].reverse().find(
-          (message) => message.role === 'ai' && Array.isArray(message.products) && message.products.length > 0
-        );
         aiResponse = await simulateAIRecommendation(userQuery, {
           cart: state.cart,
           recent: state.recentlyViewed,
-          previousProducts: previousRecommendation?.products || []
+          previousProducts
         });
         usedCatalogFallback = true;
       }
