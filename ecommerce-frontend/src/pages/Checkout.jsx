@@ -110,9 +110,14 @@ export const Checkout = () => {
         <p className="text-gray-500 mb-2 max-w-md">Your simulated payment was successful. Your order is now saved.</p>
         <p className="text-sm text-gray-600 mb-1">Order ID: {orderId}</p>
         <p className="font-bold text-lg mb-8">Paid: ₹{orderTotal.toFixed(2)}</p>
-        <Link to="/" className="bg-primary text-white px-8 py-3 rounded-full font-bold hover:bg-gray-800 transition-colors">
-          Return Home
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link to="/orders" className="bg-primary text-white px-8 py-3 rounded-full font-bold hover:bg-gray-800 transition-colors">
+            View Orders
+          </Link>
+          <Link to="/" className="border border-gray-300 text-gray-700 px-8 py-3 rounded-full font-bold hover:bg-gray-50 transition-colors">
+            Return Home
+          </Link>
+        </div>
       </div>
     );
   }
