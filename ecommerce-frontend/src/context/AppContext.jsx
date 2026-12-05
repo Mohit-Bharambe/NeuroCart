@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import { api } from '../services/api';
 
 const AppContext = createContext();
 
@@ -25,6 +26,7 @@ const initialState = {
   userActions: [],
   searchQuery: '',
   isCartOpen: false,
+  isSessionLoading: Boolean(localStorage.getItem('token')),
 };
 
 function appReducer(state, action) {
@@ -33,8 +35,12 @@ function appReducer(state, action) {
       return { ...state, cart: action.payload };
     case 'LOGIN':
       return { ...state, user: action.payload.user, token: action.payload.token };
+    case 'SET_USER':
+      return { ...state, user: action.payload };
+    case 'SESSION_READY':
+      return { ...state, isSessionLoading: false };
     case 'LOGOUT':
-      return { ...state, user: null, token: null, cart: [], wishlist: [] };
+      return { ...state, user: null, token: null, cart: [], wishlist: [], isSessionLoading: false };
     case 'ADD_TO_CART': {
       const existingItem = state.cart.find(item => item.id === action.payload.id);
       const newCart = existingItem
@@ -115,6 +121,31 @@ function appReducer(state, action) {
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
+
+  // Revalidate persisted sessions on startup. A temporary network failure keeps
+  // the cached session; only an explicit 401 clears expired/invalid credentials.
+  useEffect(() => {
+    if (!state.token) {
+      dispatch({ type: 'SESSION_READY' });
+      return undefined;
+    }
+
+    let active = true;
+    api.getCurrentUser()
+      .then((user) => {
+        if (active) dispatch({ type: 'SET_USER', payload: user });
+      })
+      .catch((error) => {
+        if (active && error.response?.status === 401) {
+          dispatch({ type: 'LOGOUT' });
+        }
+      })
+      .finally(() => {
+        if (active) dispatch({ type: 'SESSION_READY' });
+      });
+
+    return () => { active = false; };
+  }, [state.token]);
 
   useEffect(() => {
     localStorage.setItem('user', JSON.stringify(state.user));
