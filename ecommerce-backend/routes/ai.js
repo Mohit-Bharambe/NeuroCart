@@ -5,7 +5,6 @@ import { requestAICompletion } from '../services/aiProvider.js';
 const router = express.Router();
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_HISTORY_MESSAGES = 8;
-const MAX_CATALOG_ITEMS = 80;
 
 const STOP_WORDS = new Set([
   'i', 'want', 'to', 'buy', 'show', 'me', 'find', 'looking', 'for', 'some',
@@ -13,7 +12,7 @@ const STOP_WORDS = new Set([
   'product', 'products', 'under', 'below', 'within', 'less', 'than', 'rupees',
   'rs', 'inr', 'budget', 'of', 'my', 'best', 'top', 'good', 'cheaper',
   'more', 'options', 'option', 'ones', 'one', 'expensive', 'price', 'lower',
-  'highest', 'rated'
+  'highest', 'rated', 'most', 'only'
 ]);
 
 function normalize(value) {
@@ -41,7 +40,7 @@ function extractMaxPriceCents(query) {
   return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
 }
 
-const FOLLOW_UP_INTENT = /\b(compare|comparison|cheaper|lower price|less expensive|budget friendly|more expensive|higher price|premium options|show more|more options|similar|alternatives|other options|those|these|them|under that|within that)\b/i;
+const FOLLOW_UP_INTENT = /\b(compare|comparison|cheaper|lower price|less expensive|budget friendly|more expensive|higher price|premium options|most expensive|highest price|show more|more options|similar|alternatives|other options|only (?:black|white|red|blue|green)|those|these|them|under that|within that)\b/i;
 
 function isFollowUpMessage(message) {
   return FOLLOW_UP_INTENT.test(String(message || ''));
@@ -87,10 +86,12 @@ function rankProducts(products, query, options = {}) {
 function resolveFollowUp(catalog, message, history, previousProducts) {
   if (!Array.isArray(previousProducts) || previousProducts.length === 0) return null;
   const intent = /\b(compare|comparison)\b/i.test(message) ? 'compare'
-    : /\b(cheaper|lower price|less expensive|budget friendly)\b/i.test(message) ? 'cheaper'
-      : /\b(more expensive|higher price|premium options)\b/i.test(message) ? 'expensive'
-        : /\b(show more|more options|similar|alternatives|other options)\b/i.test(message) ? 'more'
-          : null;
+    : /\bonly (black|white|red|blue|green)\b/i.test(message) ? 'color'
+      : /\b(most expensive|highest price)\b/i.test(message) ? 'most-expensive'
+        : /\b(cheaper|lower price|less expensive|budget friendly)\b/i.test(message) ? 'cheaper'
+          : /\b(more expensive|higher price|premium options)\b/i.test(message) ? 'expensive'
+            : /\b(show more|more options|similar|alternatives|other options)\b/i.test(message) ? 'more'
+              : null;
   if (!intent) return null;
 
   const previousIds = new Set(previousProducts.map((product) => String(product.id)));
@@ -109,8 +110,26 @@ function resolveFollowUp(catalog, message, history, previousProducts) {
     return { response, products: compared.map(toPublicProduct) };
   }
 
+  if (intent === 'color') {
+    const color = message.match(/\b(black|white|red|blue|green)\b/i)?.[1]?.toLowerCase();
+    const matches = previousCatalogProducts.filter((product) =>
+      tokenize(product.name + ' ' + (product.keywords || []).join(' ')).includes(color)
+    );
+    return {
+      response: matches.length ? 'Here are the ' + color + ' options from the products we just discussed.' : 'I could not find that color among the products we just discussed.',
+      products: matches.map(toPublicProduct)
+    };
+  }
+
   const originalQuery = findOriginalSearchQuery(history, message);
   if (!originalQuery) return null;
+  if (intent === 'most-expensive') {
+    const matches = rankProducts(catalog, originalQuery, { sortPrice: 'desc', limit: 1 });
+    return {
+      response: matches.length ? 'This is the highest-priced matching product in our catalog.' : 'I could not find a matching product to rank by price.',
+      products: matches.map(toPublicProduct)
+    };
+  }
   const lowestPreviousPrice = Math.min(...previousCatalogProducts.map((product) => product.priceCents));
   const highestPreviousPrice = Math.max(...previousCatalogProducts.map((product) => product.priceCents));
   const pricePredicate = intent === 'cheaper'
@@ -153,7 +172,7 @@ router.post('/chat', async (req, res, next) => {
         products: []
       });
     }
-    const catalog = await Product.findAll({ limit: MAX_CATALOG_ITEMS });
+    const catalog = await Product.findAll();
     const previousProducts = Array.isArray(req.body.previousProducts)
       ? req.body.previousProducts.filter((product) => product && (typeof product.id === 'string' || typeof product.id === 'number')).slice(0, 4)
       : [];
