@@ -67,7 +67,7 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
   const previousCategory = previousProducts[0]?.category;
   const lowerQuery = normalizeSearchText(query);
 
-  if (previousProducts.length && /\\b(compare|comparison)\\b/.test(lowerQuery)) {
+  if (previousProducts.length && /\b(compare|comparison)\b/.test(lowerQuery)) {
     const compared = previousProducts.slice(0, 2);
     return {
       response: compared.length === 2
@@ -78,7 +78,7 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
     };
   }
 
-  if (previousProducts.length && /\\b(cheaper|lower price|less expensive|budget friendly)\\b/.test(lowerQuery)) {
+  if (previousProducts.length && /\b(cheaper|lower price|less expensive|budget friendly)\b/.test(lowerQuery)) {
     const previousFloor = Math.min(...previousProducts.map((product) => Number(product.price) || Infinity));
     const cheaper = products
       .filter((product) => !previousIds.has(product.id)
@@ -95,7 +95,7 @@ export const simulateAIRecommendation = async (query, userContext = {}) => {
     };
   }
 
-  if (previousProducts.length && /\\b(similar|like these|like that|more like this|show more|more options)\\b/.test(lowerQuery)) {
+  if (previousProducts.length && /\b(similar|like these|like that|more like this|show more|more options)\b/.test(lowerQuery)) {
     const similar = products
       .filter((product) => !previousIds.has(product.id)
         && (!previousCategory || product.category === previousCategory))
