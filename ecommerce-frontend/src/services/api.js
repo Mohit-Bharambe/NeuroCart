@@ -63,7 +63,7 @@ export const api = {
         p.keywords && p.keywords.some(keyword => keyword.toLowerCase() === category)
       );
     }
-    if (filters.maxPrice) {
+    if (filters.maxPrice !== undefined && filters.maxPrice !== null) {
       results = results.filter(p => p.price <= filters.maxPrice);
     }
     if (filters.sort) {
