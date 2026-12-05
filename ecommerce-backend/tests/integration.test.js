@@ -139,6 +139,59 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   assert.equal(noBudgetResults.body.products.length, 0);
   assert.match(noBudgetResults.body.response, /within that budget/i);
 
+  // AI provider output is constrained to real catalog products and the user's budget.
+  const originalFetch = globalThis.fetch;
+  const previousAIEnv = {
+    key: process.env.AI_API_KEY,
+    model: process.env.AI_MODEL,
+    baseUrl: process.env.AI_API_BASE_URL
+  };
+  process.env.AI_API_KEY = 'integration-test-key';
+  process.env.AI_MODEL = 'integration-test-model';
+  process.env.AI_API_BASE_URL = 'https://mock-ai.test/v1';
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://mock-ai.test/')) {
+      return new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              response: 'Here are the shoes I recommend.',
+              productIds: [budgetShoe.id, (await Product.findOne({ where: { name: 'Premium Running Shoes' } })).id, 'invented-product-id']
+            })
+          }
+        }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return originalFetch(url, options);
+  };
+  try {
+    const providerResults = await request('/api/ai/chat', {
+      method: 'POST',
+      body: { message: 'running shoes under ₹500' }
+    });
+    assert.equal(providerResults.status, 200);
+    assert.deepEqual(providerResults.body.products.map((item) => item.id), [budgetShoe.id]);
+
+    // A provider outage must degrade to catalog matching, not fail the chat request.
+    globalThis.fetch = async (url, options) => {
+      if (String(url).startsWith('https://mock-ai.test/')) throw new Error('mock provider offline');
+      return originalFetch(url, options);
+    };
+    const providerFallback = await request('/api/ai/chat', {
+      method: 'POST',
+      body: { message: 'running shoes under ₹500' }
+    });
+    assert.equal(providerFallback.status, 200);
+    assert.equal(providerFallback.body.products[0].id, budgetShoe.id);
+    assert.match(providerFallback.body.response, /temporarily unavailable/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.AI_API_KEY = previousAIEnv.key || '';
+    process.env.AI_MODEL = previousAIEnv.model || '';
+    if (previousAIEnv.baseUrl === undefined) delete process.env.AI_API_BASE_URL;
+    else process.env.AI_API_BASE_URL = previousAIEnv.baseUrl;
+  }
+
   assert.equal((await request('/api/ai/chat', {
     method: 'POST',
     body: { message: '' }
