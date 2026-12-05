@@ -61,6 +61,15 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   const first = await register('first@example.test');
   const second = await register('second@example.test');
 
+  const currentUser = await request('/api/auth/me', { token: first.token });
+  assert.equal(currentUser.status, 200);
+  assert.deepEqual(currentUser.body, {
+    id: first.user.id,
+    name: 'Test User',
+    email: 'first@example.test'
+  });
+  assert.equal((await request('/api/auth/me')).status, 401);
+
   const product = await Product.create({
     name: 'Integration Test Product',
     image: 'images/test-product.png',
