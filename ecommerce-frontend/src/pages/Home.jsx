@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Sparkles, Truck, ShieldCheck, HeadphonesIcon, RotateCcw, Monitor, Shirt, Home as HomeIcon, Dumbbell, BookOpen, Gamepad2 } from 'lucide-react';
+import { ArrowRight, Sparkles, ShieldCheck, RotateCcw, Monitor, Shirt, Home as HomeIcon, Dumbbell, BookOpen, Gamepad2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ProductCard, ProductSkeleton } from '../components/ProductCard';
