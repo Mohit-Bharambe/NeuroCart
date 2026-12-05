@@ -12,22 +12,31 @@ export const ProductDetail = () => {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    const fetchProduct = async () => {
-      setLoading(true);
-      try {
-        const data = await api.getProductById(id);
+    let active = true;
+    setLoading(true);
+    setLoadError('');
+    setProduct(null);
+
+    api.getProductById(id)
+      .then((data) => {
+        if (!active) return;
         setProduct(data);
         dispatch({ type: 'ADD_RECENTLY_VIEWED', payload: data });
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProduct();
-  }, [id, dispatch]);
+      })
+      .catch((error) => {
+        console.error('Could not load product:', error);
+        if (active) setLoadError('We could not load this product. Please try again.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [id, dispatch, retryKey]);
 
   if (loading) {
     return (
@@ -45,7 +54,15 @@ export const ProductDetail = () => {
   }
 
   if (!product) {
-    return <div className="text-center py-20 text-2xl font-bold">Product not found</div>;
+    return (
+      <div className="max-w-2xl mx-auto px-6 py-24 text-center">
+        <div className="text-5xl mb-5" aria-hidden="true">{loadError ? '⚠️' : '🔎'}</div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-3">{loadError ? 'Unable to load product' : 'Product not found'}</h1>
+        <p className="text-gray-500 mb-7">{loadError || 'This product may have been removed or the link may be incorrect.'}</p>
+        {loadError && <button type="button" onClick={() => setRetryKey((key) => key + 1)} className="mr-3 rounded-full bg-gray-900 text-white px-6 py-3 font-semibold hover:bg-gray-700">Try again</button>}
+        <Link to="/shop" className="inline-flex rounded-full border border-gray-200 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-50">Back to shop</Link>
+      </div>
+    );
   }
 
   const isWishlisted = state.wishlist.some(item => item.id === product.id);
@@ -88,8 +105,10 @@ export const ProductDetail = () => {
         <div className="w-full md:w-1/2">
           <div className="aspect-square rounded-3xl overflow-hidden bg-gray-100 relative group">
             <img 
-              src={product.image} 
-              alt={product.name} 
+              src={product.image}
+              alt={product.name}
+              loading="eager"
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
             />
             <button 
@@ -115,14 +134,14 @@ export const ProductDetail = () => {
             <span className="text-gray-600 underline cursor-pointer">{product.reviews} Reviews</span>
           </div>
 
-          <div className="text-4xl font-black text-gray-900 mb-8">₹{product.price.toFixed(2)}</div>
+          <div className="text-4xl font-black text-gray-900 mb-8">₹{Number(product.price || 0).toFixed(2)}</div>
           
           <p className="text-lg text-gray-600 leading-relaxed mb-8">{product.description}</p>
 
           <div className="space-y-4 mb-10">
             <h3 className="font-bold text-gray-900">Key Features:</h3>
             <ul className="list-disc pl-5 space-y-2 text-gray-600">
-              {product.features.map((feature, idx) => (
+              {(Array.isArray(product.features) ? product.features : []).map((feature, idx) => (
                 <li key={idx}>{feature}</li>
               ))}
             </ul>
