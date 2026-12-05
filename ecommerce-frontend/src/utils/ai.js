@@ -12,33 +12,39 @@ function normalizeSearchText(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+// Normalize common English plurals without broad prefix/substring matching.
+// Examples: socks -> sock, balls -> ball, shoes -> shoe, classes -> class.
+// Words such as "ballet" remain unchanged.
+function normalizeToken(token) {
+  if (token.length > 4 && token.endsWith('ies')) return token.slice(0, -3) + 'y';
+  if (token.length > 4 && /(ches|shes|xes|zes|sses)$/.test(token)) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) return token.slice(0, -1);
+  return token;
+}
+
 function parseQuery(text) {
   const query = normalizeSearchText(text);
   const priceMatch = String(text || '').toLowerCase().match(
     /(?:under|below|within|less than|budget(?: of)?|maximum(?: of)?|max(?:imum)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*([\d,]+)/i
   ) || String(text || '').match(/₹\s*([\d,]+)/);
   const maxPrice = priceMatch ? Number(priceMatch[1].replace(/,/g, '')) : null;
-  const terms = query.split(' ').filter((term) => term.length > 1 && !STOP_WORDS.has(term));
+  const terms = query.split(' ').filter((term) => term.length > 1 && !STOP_WORDS.has(term)).map(normalizeToken);
   return { terms, maxPrice: Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : null };
 }
 
 function scoreCatalogProduct(product, terms) {
-  const nameWords = normalizeSearchText(product.name).split(' ').filter(Boolean);
+  const nameWords = normalizeSearchText(product.name).split(' ').filter(Boolean).map(normalizeToken);
   const keywords = Array.isArray(product.keywords) ? product.keywords : [];
   const keywordWords = keywords
     .flatMap((keyword) => normalizeSearchText(keyword).split(' '))
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(normalizeToken);
 
-  // Match complete words (or a query prefix such as "sock" -> "socks").
-  // Avoid reverse-prefix and substring matches: they create unrelated results
-  // such as "shorts" or generic clothing items for a "socks" query.
+  // Compare normalized whole words only. This prevents "ball" matching
+  // "ballet", while still allowing singular/plural searches to match.
   return terms.reduce((score, term) => {
-    if (nameWords.some((word) => word === term || word.startsWith(term))) {
-      return score + 5;
-    }
-    if (keywordWords.some((word) => word === term || word.startsWith(term))) {
-      return score + 3;
-    }
+    if (nameWords.includes(term)) return score + 5;
+    if (keywordWords.includes(term)) return score + 3;
     return score;
   }, 0);
 }
