@@ -5,7 +5,6 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { AIChatbot } from './components/AIChatbot';
-import { DebugPanel } from './components/DebugPanel';
 import { ScrollToTop } from './components/ScrollToTop';
 import { PageTransition } from './components/PageTransition';
 import { useAppContext } from './context/AppContext';
@@ -48,7 +47,6 @@ function App() {
       <Footer />
       <CartDrawer isOpen={state.isCartOpen} />
       <AIChatbot />
-      <DebugPanel />
     </div>
   );
 }
