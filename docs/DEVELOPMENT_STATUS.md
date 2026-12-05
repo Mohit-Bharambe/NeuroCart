@@ -7,7 +7,7 @@ Last updated: 2026-12-05
 - Repository: Mohit-Bharambe/NeuroCart
 - Active development branch: feature/neurocart-upgrade
 - Production branch: main (do not modify directly)
-- The development branch was verified to be 163 commits ahead of main and 0 commits behind at the time of this update.
+- The development branch was verified to be 164 commits ahead of main and 0 commits behind at the time of this update.
 - Production deployment, production environment changes, PR merge, and database changes remain unauthorized.
 
 ## Implemented application areas
@@ -72,9 +72,9 @@ Before any approved production release:
 
 ## Next priorities
 
-1. Verify CI for the latest AI matcher regression tests.
-2. Review and test backend contextual follow-up behavior against the frontend fallback behavior.
-3. Add coverage for additional false-positive product matching and budget edge cases.
+1. Complete CI verification for the latest contextual follow-up changes.
+2. Add coverage for category-specific alternatives and multi-turn conversation history.
+3. Expand AI catalog matching coverage for category and budget edge cases.
 4. Continue end-to-end reliability checks for authentication, cart, checkout, and order history.
 5. Keep production deployment separate until explicitly authorized.
 
