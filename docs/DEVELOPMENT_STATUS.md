@@ -7,7 +7,7 @@ Last updated: 2026-12-05
 - Repository: Mohit-Bharambe/NeuroCart
 - Active development branch: feature/neurocart-upgrade
 - Production branch: main (do not modify directly)
-- The development branch was verified to be 175 commits ahead of main and 0 commits behind at the time of this update.
+- The development branch was verified to be 176 commits ahead of main and 0 commits behind at the time of this update.
 - Production deployment, production environment changes, PR merge, and database changes remain unauthorized.
 
 ## Implemented application areas
@@ -121,7 +121,7 @@ A subsequent CI run for the category metadata adjustment is being verified.
 
 ## Phase 8 — matching correctness and test isolation
 
-- Backend matching uses normalized exact tokens and plural normalization rather than substring matching, preventing false positives such as `ball` matching `ballet` and `men` matching `women`.
+- Backend matching uses normalized exact tokens, plural normalization, and a phrase-match relevance bonus rather than substring matching, preventing false positives such as `ball` matching `ballet` and `men` matching `women`.
 - Regression tests cover gender-token boundaries, exact socks/shirt matching, and budget enforcement.
 - The chatbot now loads the complete product catalog; the former 80-product cap has been removed so later catalog entries remain discoverable.
 - Follow-up handling supports comparing prior recommendations, cheaper and more expensive alternatives, the most expensive matching item, additional options, and color filtering (black, white, red, blue, green) within the previous recommendations.
