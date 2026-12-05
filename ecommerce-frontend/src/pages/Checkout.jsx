@@ -44,6 +44,20 @@ export const Checkout = () => {
     return () => { active = false; };
   }, [state.token, state.cart]);
 
+  const retrySummary = async () => {
+    setSummaryLoading(true);
+    setSummaryError('');
+    try {
+      const data = await api.getPaymentSummary();
+      setSummary(data);
+    } catch {
+      setSummary(null);
+      setSummaryError('Could not load the latest order total. Please try again.');
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
   const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const productCostCents = summary?.productCostCents ?? Math.round(subtotal * 100);
   const shippingCostCents = summary?.shippingCostCents ?? 0;
@@ -148,7 +162,14 @@ export const Checkout = () => {
         
         <form onSubmit={handleCheckout} className="space-y-8">
           {error && <div role="alert" className="bg-red-50 text-red-700 border border-red-100 rounded-xl p-4">{error}</div>}
-          {summaryError && <div role="alert" className="bg-amber-50 text-amber-800 border border-amber-100 rounded-xl p-4">{summaryError}</div>}
+          {summaryError && (
+            <div role="alert" className="bg-amber-50 text-amber-800 border border-amber-100 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <span>{summaryError}</span>
+              <button type="button" onClick={retrySummary} disabled={summaryLoading} className="font-semibold underline underline-offset-2 disabled:opacity-50">
+                {summaryLoading ? 'Retrying…' : 'Retry summary'}
+              </button>
+            </div>
+          )}
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
             <h2 className="text-xl font-bold mb-4">Shipping Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
