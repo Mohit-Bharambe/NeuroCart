@@ -61,7 +61,8 @@ if (databaseMode === 'url') {
   // invalidate the transaction connection before COMMIT.
   const persistOutsideTransaction = async (...args) => {
     const options = args[args.length - 1];
-    if (options?.transaction) return;
+    // Tests use a fresh in-memory sql.js database and must never write database.sqlite.
+    if (process.env.NODE_ENV === 'test' || options?.transaction) return;
     await saveDatabaseToFile();
   };
 
