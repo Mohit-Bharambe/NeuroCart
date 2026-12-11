@@ -1,19 +1,36 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bot, X, Send, Sparkles, User, MessageSquare } from 'lucide-react';
+import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle, RotateCcw } from 'lucide-react';
+import { api } from '../services/api';
 import { simulateAIRecommendation } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
 import { Link } from 'react-router-dom';
+import { useToast } from './Toast';
+
+const CHAT_HISTORY_KEY = 'neurocart_chat_history_v1';
+const MAX_SAVED_MESSAGES = 30;
 
 export const AIChatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { state } = useAppContext();
-  const [messages, setMessages] = useState([
-    { 
-      role: 'ai', 
-      text: state.user ? `Hi ${state.user.name.split(' ')[0]}! I'm your AI shopping assistant. What are you looking for today?` : 'Hi! I am your AI shopping assistant. What are you looking for today?', 
-      products: null 
+  const { state, dispatch } = useAppContext();
+  const { addToast } = useToast();
+  const [addingProductId, setAddingProductId] = useState(null);
+  const [addedProductIds, setAddedProductIds] = useState([]);
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_HISTORY_KEY) || '[]');
+      const validMessages = Array.isArray(saved)
+        ? saved.filter((message) => message && ['ai', 'user'].includes(message.role) && typeof message.text === 'string').slice(-MAX_SAVED_MESSAGES)
+        : [];
+      if (validMessages.length) return validMessages;
+    } catch {
+      // Ignore invalid or unavailable browser storage and start a fresh chat.
     }
-  ]);
+    return [{
+      role: 'ai',
+      text: 'Hi! I am your AI shopping assistant. What are you looking for today?',
+      products: null
+    }];
+  });
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const bottomRef = useRef(null);
@@ -24,23 +41,100 @@ export const AIChatbot = () => {
     }
   }, [messages, isTyping, isOpen]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(messages.slice(-MAX_SAVED_MESSAGES)));
+    } catch {
+      // Chat remains usable when storage is disabled or full.
+    }
+  }, [messages]);
+
+  const handleAddRecommendation = async (product) => {
+    if (addingProductId) return;
+    setAddingProductId(product.id);
+    try {
+      if (state.token) {
+        await api.addCartItem(product.id, 1);
+        dispatch({ type: 'SET_CART', payload: await api.getCart() });
+      } else {
+        const existingItem = state.cart.find((item) => item.id === product.id);
+        if (existingItem && existingItem.quantity >= 10) {
+          addToast('Maximum quantity per product is 10.', 'error');
+          return;
+        }
+        dispatch({
+          type: 'ADD_TO_CART',
+          payload: {
+            id: product.id,
+            productId: product.id,
+            name: product.name,
+            image: product.image,
+            price: Number(product.price) || 0,
+            rating: typeof product.rating === 'number' ? product.rating : product.rating?.stars ?? 0
+          }
+        });
+      }
+      setAddedProductIds((current) => current.includes(product.id) ? current : [...current, product.id]);
+      addToast(`${product.name} added to cart!`, 'cart');
+    } catch (error) {
+      addToast(error.response?.data?.error || 'Could not add this product to your cart.', 'error');
+    } finally {
+      setAddingProductId(null);
+    }
+  };
+
   const handleSend = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || isTyping) return;
 
     const userQuery = input.trim();
     setMessages(prev => [...prev, { role: 'user', text: userQuery }]);
     setInput('');
     setIsTyping(true);
 
+    const isGreeting = /^(hi|hello|hey|hii|good morning|good afternoon|good evening|how are you)[!.?,\s]*$/i.test(userQuery);
+    if (isGreeting) {
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        text: "Hi! 👋 I can help you find products by category, budget, or product name. For example, try “Show me sports products under ₹2000”. What are you shopping for?",
+        products: []
+      }]);
+      setIsTyping(false);
+      return;
+    }
+
     try {
-      const aiResponse = await simulateAIRecommendation(userQuery, { cart: state.cart, recent: state.recentlyViewed });
-      setMessages(prev => [...prev, { 
-        role: 'ai', 
-        text: aiResponse.response,
-        products: aiResponse.products 
+      const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
+      let aiResponse;
+      let usedCatalogFallback = false;
+      const previousRecommendation = [...messages].reverse().find(
+        (message) => message.role === 'ai' && Array.isArray(message.products) && message.products.length > 0
+      );
+      const previousProducts = previousRecommendation?.products || [];
+      try {
+        aiResponse = await api.chatWithAI(userQuery, history, previousProducts);
+      } catch (apiError) {
+        // A preview may use an older backend without /api/ai/chat. Network
+        // failures, missing routes and temporary server errors should degrade
+        // to catalog matching rather than a dead-end chat error.
+        const status = apiError.response?.status;
+        const canUseCatalogFallback = !apiError.response || status === 404 || status >= 500;
+        if (!canUseCatalogFallback) throw apiError;
+        aiResponse = await simulateAIRecommendation(userQuery, {
+          cart: state.cart,
+          recent: state.recentlyViewed,
+          previousProducts
+        });
+        usedCatalogFallback = true;
+      }
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        text: usedCatalogFallback
+          ? `The AI service is temporarily unavailable, so here are catalog-based matches. ${aiResponse.response}`
+          : aiResponse.response,
+        products: aiResponse.products
       }]);
     } catch (e) {
-      setMessages(prev => [...prev, { role: 'ai', text: "Sorry, I'm having trouble thinking right now." }]);
+      setMessages(prev => [...prev, { role: 'ai', text: e.response?.data?.error || "Sorry, I'm having trouble thinking right now." }]);
     } finally {
       setIsTyping(false);
     }
@@ -58,7 +152,7 @@ export const AIChatbot = () => {
       </button>
 
       {/* Chat Window */}
-      <div className={`fixed bottom-6 right-6 w-[380px] h-[550px] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
+      <div className={`fixed bottom-6 right-6 w-[calc(100vw-2rem)] max-w-[380px] h-[min(550px,calc(100dvh-2rem))] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
         {/* Header */}
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-t-2xl flex justify-between items-center shrink-0 shadow-md">
           <div className="flex items-center gap-3">
@@ -70,9 +164,23 @@ export const AIChatbot = () => {
               <p className="text-xs text-gray-300">AI Shopping Assistant</p>
             </div>
           </div>
-          <button onClick={() => setIsOpen(false)} className="text-gray-300 hover:text-white p-1 hover:bg-white/10 rounded-full transition-colors">
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                const greeting = 'Hi! I am your AI shopping assistant. What are you looking for today?';
+                setMessages([{ role: 'ai', text: greeting, products: null }]);
+              }}
+              aria-label="Start a new chat"
+              title="New chat"
+              className="text-gray-300 hover:text-white p-2 hover:bg-white/10 rounded-full transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button type="button" onClick={() => setIsOpen(false)} aria-label="Close chat" className="text-gray-300 hover:text-white p-1 hover:bg-white/10 rounded-full transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Messages */}
@@ -85,15 +193,48 @@ export const AIChatbot = () => {
               
               {/* Product Recommendations */}
               {msg.products && msg.products.length > 0 && (
-                <div className="mt-3 w-[90%] space-y-2">
+                <div className="mt-3 w-full max-w-[320px] space-y-2">
                   {msg.products.map(p => (
-                    <Link key={p.id} to={`/product/${p.id}`} onClick={() => setIsOpen(false)} className="flex items-center gap-3 bg-white p-2 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all group">
-                      <img src={p.image} className="w-12 h-12 rounded-lg object-cover" alt={p.name}/>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-gray-900 truncate group-hover:text-accent">{p.name}</h4>
-                        <p className="text-xs font-medium text-accent">₹{p.price}</p>
-                      </div>
-                    </Link>
+                    <div key={p.id} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition-all hover:border-accent/40 hover:shadow-md">
+                      <Link
+                        to={`/product/${p.id}`}
+                        onClick={() => setIsOpen(false)}
+                        className="flex min-w-0 flex-1 items-center gap-3 group"
+                      >
+                        <img
+                          src={p.image}
+                          className="h-16 w-16 shrink-0 rounded-lg bg-gray-100 object-cover"
+                          alt={p.name}
+                          loading="lazy"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h4 className="line-clamp-2 text-xs font-semibold leading-5 text-gray-900 group-hover:text-accent">{p.name}</h4>
+                          <div className="mt-1 flex items-center gap-2">
+                            <p className="text-sm font-bold text-accent">
+                              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(p.price) || 0)}
+                            </p>
+                            {p.rating?.stars != null && (
+                              <span className="text-[10px] text-amber-600">★ {p.rating.stars}</span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[10px] font-semibold text-gray-500 group-hover:text-accent">View details</p>
+                        </div>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleAddRecommendation(p)}
+                        disabled={addingProductId !== null}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-900 px-2.5 py-2 text-[10px] font-semibold text-white transition-colors hover:bg-accent disabled:cursor-wait disabled:opacity-60"
+                        aria-label={`Add ${p.name} to cart`}
+                      >
+                        {addingProductId === p.id
+                          ? <LoaderCircle className="h-3 w-3 animate-spin" />
+                          : addedProductIds.includes(p.id)
+                            ? <Check className="h-3 w-3" />
+                            : <ShoppingCart className="h-3 w-3" />}
+                        {addingProductId === p.id ? 'Adding' : addedProductIds.includes(p.id) ? 'Added' : 'Add'}
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}

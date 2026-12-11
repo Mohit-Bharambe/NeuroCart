@@ -1,60 +1,84 @@
-# NeuroCart - AI-Powered E-Commerce Platform
-Live link:- https://neurocart-app.vercel.app/
+# NeuroCart
 
-NeuroCart is a modern, production-grade e-commerce application featuring an AI-powered shopping assistant, dynamic product filtering, real-time search, and a localized shopping experience in Indian Rupees (₹).
+**AI-assisted e-commerce demo** built with React, Vite, Tailwind CSS, Node.js, Express and Sequelize.
 
-## 🚀 Key Features
-- **AI Shopping Assistant:** Personalized product recommendations via a smart chatbot.
-- **Localized Catalog:** 80+ human-curated products with realistic Rupee-based pricing.
-- **Advanced Filtering:** Dynamic category filtering and multi-criteria sorting (Price, Rating).
-- **User Authentication:** Complete Login and Registration system with session persistence.
-- **Responsive Design:** Premium UI built with React and Vanilla CSS.
-- **Wishlist & Cart:** Full state management for a seamless shopping journey.
+- Live frontend: https://neurocart-app.vercel.app/
+- Backend API: https://neurocart-backend.onrender.com
+- Deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- AI chat architecture: [ecommerce-backend/documentation/AI_CHAT.md](ecommerce-backend/documentation/AI_CHAT.md)
 
-## 🛠️ Technology Stack
-- **Frontend:** React, Vite, Lucide Icons, Axios.
-- **Backend:** Node.js, Express, Sequelize, SQLite.
-- **AI Simulation:** Custom recommendation engine for personalized experiences.
+NeuroCart demonstrates a complete shopping journey with a catalog, product search and filters, accounts, cart synchronization, checkout, order history and a catalog-grounded AI shopping assistant. Checkout uses **simulated payment only**; no real payment gateway is connected.
 
-## 📦 Getting Started
+## Features
 
-### Prerequisites
-- Node.js (v16 or higher)
-- npm
+- Responsive storefront, category browsing, product details and sorting
+- Registration, login and authenticated session restoration
+- Guest and signed-in carts, server-side cart ownership and quantity limits
+- Checkout with shipping details, `NEURO20` coupon support and server-calculated totals
+- Simulated order placement and order history
+- AI shopping assistant with catalog validation, budget filtering and deterministic fallback
+- Persistent chat history in the browser
+- CI checks for backend tests and frontend production build
 
-### Installation
+## Technology
+
+| Area | Stack |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS, Framer Motion, Axios |
+| Backend | Node.js, Express |
+| Data layer | Sequelize |
+| Production database | PostgreSQL (managed database recommended) |
+| Local/test database | SQLite adapter |
+| AI integration | Optional OpenAI-compatible chat-completions provider |
+| Hosting | Vercel frontend + Render backend |
+
+## Run locally
+
+Prerequisites: Node.js 20 and npm.
+
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/neurocart.git
-   cd neurocart
+   git clone https://github.com/Mohit-Bharambe/NeuroCart.git
+   cd NeuroCart
    ```
-
-2. Install dependencies for both frontend and backend:
+2. Install dependencies:
    ```bash
    npm run install-all
    ```
+3. Copy `ecommerce-backend/.env.example` to `ecommerce-backend/.env`. For local development, set a private `JWT_SECRET`; the backend's development database defaults to SQLite when no production database URL is configured.
+4. Start frontend and backend in separate terminals:
+   ```bash
+   npm run dev:backend
+   npm run dev:frontend
+   ```
+5. Open http://localhost:5173. The Vite frontend uses the API base URL from `VITE_API_BASE_URL`; if unset, it currently points to the hosted backend. Set it to `http://localhost:3000` in `ecommerce-frontend/.env` for local full-stack development.
 
-### Running Locally
-To run both the frontend and backend in development mode:
+Backend health check: http://localhost:3000/health
+
+## Tests and production build
+
+Run backend tests:
 ```bash
-npm run dev
+npm test --prefix ecommerce-backend
 ```
-- Frontend will be available at `http://localhost:5173`
-- Backend will be available at `http://localhost:3000`
 
-### Deployment
-NeuroCart is designed for single-service deployment (where the backend serves the frontend).
+Build the frontend:
+```bash
+npm run build --prefix ecommerce-frontend
+```
 
-1. Build the project:
-   ```bash
-   npm run build
-   ```
-   This will build the React app and move the `dist` folder into the backend.
+The GitHub Actions workflow runs backend tests and the frontend build on pushes to `main` and `feature/neurocart-upgrade`, and on pull requests targeting `main`.
 
-2. Start the production server:
-   ```bash
-   npm start
-   ```
+## Deployment
 
-## 📄 License
-This project is licensed under the MIT License.
+The intended hosting layout is a Vercel frontend and a Render backend connected to PostgreSQL. Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for service settings, required environment variables, smoke tests and release checks. Do not deploy a branch to production until its database and environment variables are configured and the release checklist is complete.
+
+## Demo limitations
+
+- Payments are simulated; no card details or real transactions are processed.
+- The AI provider is optional. Without provider credentials, the assistant uses catalog-based fallback recommendations.
+- Product, customer and order data are demo data unless you configure and operate your own production database.
+
+## License
+
+See the repository's license file.

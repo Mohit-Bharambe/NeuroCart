@@ -7,6 +7,23 @@ export const Order = sequelize.define('Order', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true
   },
+  userId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'Users',
+      key: 'id'
+    }
+  },
+  shippingAddress: {
+    type: DataTypes.JSON,
+    allowNull: true
+  },
+  paymentStatus: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'simulated_success'
+  },
   orderTimeMs: {
     type: DataTypes.BIGINT,
     allowNull: false

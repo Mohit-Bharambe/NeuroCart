@@ -11,7 +11,7 @@
   margin: 0 auto;
   padding: 72px 40px 48px;
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr;
   gap: 48px;
 }
 
@@ -238,5 +238,26 @@
 
   .nc-footer-newsletter-input {
     max-width: 100%;
+  }
+}
+
+.nc-footer-home-link {
+  color: #94a3b8;
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.nc-footer-home-link:hover {
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .nc-footer-inner {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .nc-footer-brand {
+    grid-column: 1 / -1;
   }
 }

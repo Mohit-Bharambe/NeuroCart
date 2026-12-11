@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Sparkles, Truck, ShieldCheck, HeadphonesIcon, RotateCcw, Monitor, Shirt, Home as HomeIcon, Dumbbell, BookOpen, Gamepad2 } from 'lucide-react';
+import { ArrowRight, Sparkles, ShieldCheck, RotateCcw, Monitor, Shirt, Home as HomeIcon, Dumbbell, BookOpen, Gamepad2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { ProductCard, ProductSkeleton } from '../components/ProductCard';
 import { getDynamicRecommendations } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
@@ -17,10 +17,10 @@ const CATEGORIES = [
 ];
 
 const TRUST_BADGES = [
-  { icon: Truck, title: 'Free Shipping', desc: 'On orders over ₹499', color: 'text-blue-500', bg: 'bg-blue-50' },
-  { icon: HeadphonesIcon, title: '24/7 Support', desc: 'Round the clock help', color: 'text-emerald-500', bg: 'bg-emerald-50' },
-  { icon: ShieldCheck, title: 'Secure Payment', desc: '256-bit SSL encryption', color: 'text-purple-500', bg: 'bg-purple-50' },
-  { icon: RotateCcw, title: 'Easy Returns', desc: '30-day return policy', color: 'text-amber-500', bg: 'bg-amber-50' },
+  { icon: Monitor, title: 'Product Discovery', desc: 'Explore the live product catalog', color: 'text-blue-500', bg: 'bg-blue-50' },
+  { icon: Sparkles, title: 'AI Recommendations', desc: 'Suggestions informed by your activity', color: 'text-emerald-500', bg: 'bg-emerald-50' },
+  { icon: RotateCcw, title: 'Cart Management', desc: 'Update quantities and saved items', color: 'text-purple-500', bg: 'bg-purple-50' },
+  { icon: ShieldCheck, title: 'Demo Checkout', desc: 'Place test orders with simulated payment', color: 'text-amber-500', bg: 'bg-amber-50' },
 ];
 
 const fadeInUp = {
@@ -40,31 +40,53 @@ const stagger = {
 
 export const Home = () => {
   const { state } = useAppContext();
+  const [products, setProducts] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [trending, setTrending] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Load the catalog once. Recommendation changes reuse this data instead of
+  // issuing another products request whenever cart/activity state changes.
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const allProducts = await api.getProducts();
-        // Shuffle and take 4
-        const shuffled = [...allProducts].sort(() => 0.5 - Math.random());
-        setTrending(shuffled.slice(0, 4));
-        
-        // Dynamic Recommendations based on user actions
-        const recs = await getDynamicRecommendations(state.userActions, state.cart);
-        setRecommendations(recs);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+
+    api.getProducts()
+      .then((allProducts) => {
+        if (!active) return;
+        setProducts(allProducts);
+        setTrending(allProducts.slice(0, 4));
+      })
+      .catch((error) => {
+        if (active) console.error('Unable to load homepage products:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-    
-    fetchData();
-  }, [state.userActions, state.cart]);
+  }, []);
+
+  useEffect(() => {
+    if (!products.length) return;
+    let active = true;
+
+    getDynamicRecommendations(state.userActions, state.cart, products)
+      .then((items) => {
+        if (active) setRecommendations(items);
+      })
+      .catch((error) => {
+        if (active) {
+          console.error('Unable to build homepage recommendations:', error);
+          setRecommendations([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [products, state.userActions, state.cart]);
 
   return (
     <div className="w-full">
@@ -84,7 +106,7 @@ export const Home = () => {
         }} />
 
         <div className="max-w-7xl mx-auto relative z-10 flex flex-col items-center text-center">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5 }}
@@ -92,9 +114,9 @@ export const Home = () => {
           >
             <Sparkles className="w-4 h-4" />
             <span>AI-Powered Shopping Experience</span>
-          </motion.div>
+          </Motion.div>
 
-          <motion.h1
+          <Motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.15 }}
@@ -105,18 +127,18 @@ export const Home = () => {
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent via-purple-500 to-pink-500 animated-gradient">
               {' '}is Intelligent.
             </span>
-          </motion.h1>
+          </Motion.h1>
 
-          <motion.p
+          <Motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
             className="text-lg lg:text-xl text-gray-500 max-w-2xl mb-12 leading-relaxed"
           >
             Discover products curated specifically for you. Our AI analyzes your preferences to recommend exactly what you need.
-          </motion.p>
+          </Motion.p>
 
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45 }}
@@ -135,10 +157,10 @@ export const Home = () => {
             >
               Explore Categories
             </a>
-          </motion.div>
+          </Motion.div>
 
           {/* Stats */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.6 }}
@@ -154,14 +176,14 @@ export const Home = () => {
                 <div className="text-sm text-gray-400 mt-1">{stat.label}</div>
               </div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== CATEGORIES ==================== */}
       <section id="categories" className="py-20 px-6 bg-white border-t border-gray-50">
         <div className="max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -170,9 +192,9 @@ export const Home = () => {
           >
             <h2 className="text-3xl sm:text-4xl font-extrabold text-primary mb-3">Shop by Category</h2>
             <p className="text-gray-500 max-w-lg mx-auto">Browse our curated collections across all your favorite categories</p>
-          </motion.div>
+          </Motion.div>
 
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -180,7 +202,7 @@ export const Home = () => {
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5"
           >
             {CATEGORIES.map((cat, i) => (
-              <motion.div key={cat.name} variants={fadeInUp} custom={i}>
+              <Motion.div key={cat.name} variants={fadeInUp} custom={i}>
                 <Link
                   to="/shop"
                   className="group flex flex-col items-center gap-4 p-6 bg-gray-50 hover:bg-white rounded-2xl border border-gray-100 hover:border-gray-200 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
@@ -190,15 +212,15 @@ export const Home = () => {
                   </div>
                   <span className="font-semibold text-sm text-gray-700 group-hover:text-primary transition-colors">{cat.name}</span>
                 </Link>
-              </motion.div>
+              </Motion.div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== AI RECOMMENDATIONS ==================== */}
       <section className="py-20 px-6 max-w-7xl mx-auto">
-        <motion.div
+        <Motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-50px' }}
@@ -217,7 +239,7 @@ export const Home = () => {
           <Link to="/shop" className="text-accent font-semibold hover:underline hidden sm:flex items-center gap-1 group">
             View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
-        </motion.div>
+        </Motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 stagger-children">
           {loading 
@@ -232,7 +254,7 @@ export const Home = () => {
       {/* ==================== TRUST BADGES ==================== */}
       <section className="py-20 px-6 bg-white border-t border-gray-50">
         <div className="max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -240,7 +262,7 @@ export const Home = () => {
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
           >
             {TRUST_BADGES.map((badge, i) => (
-              <motion.div
+              <Motion.div
                 key={badge.title}
                 variants={fadeInUp}
                 custom={i}
@@ -253,16 +275,16 @@ export const Home = () => {
                   <h3 className="font-bold text-gray-900">{badge.title}</h3>
                   <p className="text-sm text-gray-500 mt-0.5">{badge.desc}</p>
                 </div>
-              </motion.div>
+              </Motion.div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== RECENTLY VIEWED ==================== */}
       {state.recentlyViewed.length > 0 && (
         <section className="py-16 px-6 max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
@@ -274,13 +296,13 @@ export const Home = () => {
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
-          </motion.div>
+          </Motion.div>
         </section>
       )}
 
       {/* ==================== NEWSLETTER CTA ==================== */}
       <section className="py-20 px-6">
-        <motion.div
+        <Motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-50px' }}
@@ -304,20 +326,16 @@ export const Home = () => {
               Stay Ahead of the Curve
             </h2>
             <p className="text-gray-300 max-w-xl mx-auto mb-8 leading-relaxed">
-              Get exclusive deals, early access to new arrivals, and AI-powered product recommendations delivered to your inbox.
+              Explore the catalog, discover personalized recommendations, and try the complete shopping flow.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="flex-1 bg-white/10 backdrop-blur border border-white/20 rounded-full py-3.5 px-6 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-transparent transition-all"
-              />
-              <button className="bg-white hover:bg-gray-100 text-primary font-bold px-8 py-3.5 rounded-full transition-all hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2">
-                Subscribe <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+            <Link
+              to="/shop"
+              className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-100 text-primary font-bold px-8 py-3.5 rounded-full transition-all hover:shadow-lg hover:-translate-y-0.5"
+            >
+              Explore Products <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-        </motion.div>
+        </Motion.div>
       </section>
     </div>
   );

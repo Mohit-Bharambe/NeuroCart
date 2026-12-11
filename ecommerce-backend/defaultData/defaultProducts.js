@@ -1,4 +1,16 @@
-export const defaultProducts = [
+import { createHash } from 'node:crypto';
+
+const seedProductId = (id) => {
+  if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return id;
+
+  const bytes = createHash('sha1').update(`neurocart-seed:${id}`).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+
+const productSeed = [
   {
     "id": "e43638ce-6aa0-4b85-b27f-e1d07eb678c6",
     "image": "images/products/athletic-cotton-socks-6-pairs.jpg",
@@ -1193,3 +1205,8 @@ export const defaultProducts = [
     ]
   }
 ];
+
+export const defaultProducts = productSeed.map((product) => ({
+  ...product,
+  id: seedProductId(product.id)
+}));

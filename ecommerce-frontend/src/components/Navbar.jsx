@@ -2,7 +2,7 @@ import { Search, ShoppingCart, Heart, User, Menu, X, Sparkles } from 'lucide-rea
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 export const Navbar = () => {
   const { state, dispatch } = useAppContext();
@@ -10,6 +10,7 @@ export const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Track scroll for enhanced glass effect
   useEffect(() => {
@@ -21,12 +22,11 @@ export const Navbar = () => {
   }, []);
 
   const handleSearch = (e) => {
-    if (e.key === 'Enter') {
-      dispatch({ type: 'SET_SEARCH_QUERY', payload: e.target.value });
-      setIsSearchOpen(false);
-      setIsMobileMenuOpen(false);
-      navigate('/shop');
-    }
+    e.preventDefault();
+    dispatch({ type: 'SET_SEARCH_QUERY', payload: searchQuery.trim() });
+    setIsSearchOpen(false);
+    setIsMobileMenuOpen(false);
+    navigate('/shop');
   };
 
   const cartCount = state.cart.reduce((acc, item) => acc + item.quantity, 0);
@@ -48,7 +48,10 @@ export const Navbar = () => {
         }`}
       >
         <div className="flex items-center gap-4">
-          <button 
+          <button
+            type="button"
+            aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={isMobileMenuOpen}
             className="md:hidden text-gray-600 hover:text-primary transition-colors"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
@@ -64,54 +67,64 @@ export const Navbar = () => {
         <div className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2">
           <NavLink to="/" className={navLinkClass} end>Home</NavLink>
           <NavLink to="/shop" className={navLinkClass}>Shop</NavLink>
+          {state.user && <NavLink to="/orders" className={navLinkClass}>Orders</NavLink>}
         </div>
 
         <div className="flex items-center space-x-2 md:space-x-4">
           {/* Desktop Search */}
-          <div className="hidden lg:flex max-w-xs relative mr-2">
+          <form onSubmit={handleSearch} role="search" className="hidden lg:flex max-w-xs relative mr-2">
             <Search className="absolute left-3.5 top-2.5 text-gray-400 w-4 h-4" />
             <input 
               type="text" 
               placeholder="Search products..."
               className="w-full bg-gray-100/80 hover:bg-gray-100 border border-transparent focus:border-gray-200 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 transition-all"
-              onKeyDown={handleSearch}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search products"
             />
-          </div>
+          </form>
 
-          <button 
+          <button
+            type="button"
+            aria-label={isSearchOpen ? "Close product search" : "Open product search"}
+            aria-expanded={isSearchOpen}
             className="lg:hidden text-gray-500 hover:text-primary p-2 rounded-full hover:bg-gray-100 transition-all"
             onClick={() => setIsSearchOpen(!isSearchOpen)}
           >
             <Search className="w-5 h-5" />
           </button>
           
-          <button 
+          <button
+            type="button"
+            aria-label={`Open wishlist, ${state.wishlist.length} items`}
             className="text-gray-500 hover:text-primary relative group p-2 rounded-full hover:bg-gray-100 transition-all"
             onClick={() => dispatch({ type: 'TOGGLE_WISHLIST_VIEW' })}
           >
             <Heart className="w-5 h-5 transition-transform group-hover:scale-110" />
             <AnimatePresence>
               {state.wishlist.length > 0 && (
-                <motion.span
+                <Motion.span
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   exit={{ scale: 0 }}
                   className="absolute -top-0.5 -right-0.5 bg-pink-500 text-white text-[10px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-sm"
                 >
                   {state.wishlist.length}
-                </motion.span>
+                </Motion.span>
               )}
             </AnimatePresence>
           </button>
           
-          <button 
+          <button
+            type="button"
+            aria-label={`Open cart, ${cartCount} items`}
             className="text-gray-500 hover:text-primary relative group p-2 rounded-full hover:bg-gray-100 transition-all"
             onClick={() => dispatch({ type: 'TOGGLE_CART' })}
           >
             <ShoppingCart className="w-5 h-5 transition-transform group-hover:scale-110" />
             <AnimatePresence>
               {cartCount > 0 && (
-                <motion.span
+                  <Motion.span
                   key={cartCount}
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
@@ -119,7 +132,7 @@ export const Navbar = () => {
                   className="absolute -top-0.5 -right-0.5 bg-accent text-white text-[10px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-sm"
                 >
                   {cartCount}
-                </motion.span>
+                </Motion.span>
               )}
             </AnimatePresence>
           </button>
@@ -153,24 +166,26 @@ export const Navbar = () => {
       {/* Mobile Search Bar */}
       <AnimatePresence>
         {isSearchOpen && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
             className="fixed top-[65px] left-0 w-full z-40 bg-white/95 backdrop-blur-lg border-b border-gray-200 p-4 lg:hidden"
           >
-            <div className="relative">
+            <form onSubmit={handleSearch} role="search" className="relative">
               <Search className="absolute left-3.5 top-2.5 text-gray-400 w-5 h-5" />
-              <input 
-                type="text" 
+              <input
+                type="search"
                 autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search products..."
+                aria-label="Search products"
                 className="w-full bg-gray-50 border border-gray-200 rounded-full py-2.5 pl-11 pr-4 focus:outline-none focus:ring-2 focus:ring-accent/50"
-                onKeyDown={handleSearch}
               />
-            </div>
-          </motion.div>
+            </form>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -178,14 +193,14 @@ export const Navbar = () => {
       <AnimatePresence>
         {isMobileMenuOpen && (
           <div className="fixed inset-0 z-[60] md:hidden">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <motion.div
+            <Motion.div
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -196,13 +211,14 @@ export const Navbar = () => {
                 <span className="text-xl font-bold flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-accent" /> Menu
                 </span>
-                <button onClick={() => setIsMobileMenuOpen(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors">
+                <button type="button" aria-label="Close navigation menu" onClick={() => setIsMobileMenuOpen(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors">
                   <X className="w-6 h-6" />
                 </button>
               </div>
               <div className="flex-1 p-6 space-y-5">
                 <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Home</Link>
                 <Link to="/shop" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Shop</Link>
+                {state.user && <Link to="/orders" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">My Orders</Link>}
                 {state.user ? (
                   <div className="pt-6 border-t border-gray-100">
                     <p className="text-sm text-gray-500 mb-2">Account</p>
@@ -221,7 +237,7 @@ export const Navbar = () => {
                   <Link to="/login" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Login / Register</Link>
                 )}
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>
