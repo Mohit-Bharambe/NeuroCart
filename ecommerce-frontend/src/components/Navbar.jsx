@@ -2,7 +2,7 @@ import { Search, ShoppingCart, Heart, User, Menu, X, Sparkles } from 'lucide-rea
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 export const Navbar = () => {
   const { state, dispatch } = useAppContext();
@@ -103,14 +103,14 @@ export const Navbar = () => {
             <Heart className="w-5 h-5 transition-transform group-hover:scale-110" />
             <AnimatePresence>
               {state.wishlist.length > 0 && (
-                <motion.span
+                <Motion.span
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   exit={{ scale: 0 }}
                   className="absolute -top-0.5 -right-0.5 bg-pink-500 text-white text-[10px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-sm"
                 >
                   {state.wishlist.length}
-                </motion.span>
+                </Motion.span>
               )}
             </AnimatePresence>
           </button>
@@ -124,7 +124,7 @@ export const Navbar = () => {
             <ShoppingCart className="w-5 h-5 transition-transform group-hover:scale-110" />
             <AnimatePresence>
               {cartCount > 0 && (
-                <motion.span
+                  <Motion.span
                   key={cartCount}
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
@@ -132,7 +132,7 @@ export const Navbar = () => {
                   className="absolute -top-0.5 -right-0.5 bg-accent text-white text-[10px] font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-sm"
                 >
                   {cartCount}
-                </motion.span>
+                </Motion.span>
               )}
             </AnimatePresence>
           </button>
@@ -166,7 +166,7 @@ export const Navbar = () => {
       {/* Mobile Search Bar */}
       <AnimatePresence>
         {isSearchOpen && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -185,7 +185,7 @@ export const Navbar = () => {
                 className="w-full bg-gray-50 border border-gray-200 rounded-full py-2.5 pl-11 pr-4 focus:outline-none focus:ring-2 focus:ring-accent/50"
               />
             </form>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -193,14 +193,14 @@ export const Navbar = () => {
       <AnimatePresence>
         {isMobileMenuOpen && (
           <div className="fixed inset-0 z-[60] md:hidden">
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <motion.div
+            <Motion.div
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -237,7 +237,7 @@ export const Navbar = () => {
                   <Link to="/login" onClick={() => setIsMobileMenuOpen(false)} className="block text-lg font-semibold hover:text-accent transition-colors">Login / Register</Link>
                 )}
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

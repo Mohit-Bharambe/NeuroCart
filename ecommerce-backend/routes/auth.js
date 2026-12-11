@@ -53,7 +53,7 @@ router.post('/login', async (req, res, next) => {
   try {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = req.body.password;
-    if (!email || typeof password !== 'string') {
+    if (!email || email.length > 254 || typeof password !== 'string' || password.length < 1 || password.length > 128) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 

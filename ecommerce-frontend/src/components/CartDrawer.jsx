@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { X, Trash2, Plus, Minus, CreditCard, ShoppingCart, Loader2 } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
@@ -58,7 +58,7 @@ export const CartDrawer = ({ isOpen }) => {
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[60] flex justify-end">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -67,7 +67,7 @@ export const CartDrawer = ({ isOpen }) => {
             onClick={() => dispatch({ type: 'TOGGLE_CART' })}
           />
 
-          <motion.div
+          <Motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -95,7 +95,7 @@ export const CartDrawer = ({ isOpen }) => {
               )}
               <AnimatePresence mode="popLayout">
                 {state.cart.length === 0 ? (
-                  <motion.div
+                  <Motion.div
                     key="empty"
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -111,12 +111,12 @@ export const CartDrawer = ({ isOpen }) => {
                     >
                       Continue shopping
                     </button>
-                  </motion.div>
+                  </Motion.div>
                 ) : (
                   state.cart.map((item) => {
                     const busy = isPending(item.id) || (state.token && state.isSessionLoading);
                     return (
-                      <motion.div
+                      <Motion.div
                         key={item.id}
                         layout
                         initial={{ opacity: 0, y: 15 }}
@@ -172,7 +172,7 @@ export const CartDrawer = ({ isOpen }) => {
                             <p className="text-xs text-gray-500 mt-1">Maximum quantity reached</p>
                           )}
                         </div>
-                      </motion.div>
+                      </Motion.div>
                     );
                   })
                 )}
@@ -202,7 +202,7 @@ export const CartDrawer = ({ isOpen }) => {
                 </button>
               </div>
             )}
-          </motion.div>
+          </Motion.div>
         </div>
       )}
     </AnimatePresence>

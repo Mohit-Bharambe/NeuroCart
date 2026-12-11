@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { Home, Compass, AlertCircle } from 'lucide-react';
 import './NotFoundPage.css';
 
@@ -18,7 +18,7 @@ export function NotFoundPage() {
       {/* 404 Visual Content */}
       <div className="relative z-10 flex flex-col items-center text-center max-w-lg">
         {/* Animated Icon */}
-        <motion.div
+        <Motion.div
           animate={{ 
             y: [0, -15, 0],
             rotate: [0, 5, -5, 0]
@@ -31,40 +31,40 @@ export function NotFoundPage() {
           className="mb-8 p-6 bg-white/40 backdrop-blur rounded-full border border-white/20 shadow-xl glow"
         >
           <AlertCircle className="w-16 h-16 text-accent" />
-        </motion.div>
+        </Motion.div>
 
         {/* Big 404 Heading */}
-        <motion.h1 
+        <Motion.h1
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.6 }}
           className="text-8xl md:text-9xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-accent to-blue-600 mb-6"
         >
           404
-        </motion.h1>
+        </Motion.h1>
 
         {/* Subtitle */}
-        <motion.h2 
+        <Motion.h2
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.5 }}
           className="text-2xl md:text-3xl font-bold text-gray-800 mb-4"
         >
           Lost in the Void
-        </motion.h2>
+        </Motion.h2>
 
         {/* Description */}
-        <motion.p 
+        <Motion.p
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.5 }}
           className="text-gray-500 mb-8 leading-relaxed text-base md:text-lg"
         >
           The page you are looking for might have been removed, had its name changed, or is temporarily unavailable. Let's get you back on track!
-        </motion.p>
+        </Motion.p>
 
         {/* CTAs */}
-        <motion.div 
+        <Motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4, duration: 0.5 }}
@@ -82,7 +82,7 @@ export function NotFoundPage() {
           >
             <Compass className="w-5 h-5" /> Explore Shop
           </Link>
-        </motion.div>
+        </Motion.div>
       </div>
     </div>
   );

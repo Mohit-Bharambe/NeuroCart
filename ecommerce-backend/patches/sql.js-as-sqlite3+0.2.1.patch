@@ -11,13 +11,15 @@ index 87a9034..3486cec 100644
  import getNextTickFunction from './getNextTickFunction.js';
  var config = {};
  export function configure(_ref) {
-@@ -137,7 +139,16 @@ var Database = /*#__PURE__*/function (_EventEmitter) {
+@@ -137,7 +139,18 @@ var Database = /*#__PURE__*/function (_EventEmitter) {
          }
        }).then(function (SQL) {
          // Create a database.
 -        _this.database = new SQL.Database();
 +        const databaseFile = path.join(process.cwd(), 'database.sqlite');
-+        if (fs.existsSync(databaseFile)) {
++        if (process.env.NODE_ENV === 'test') {
++          _this.database = new SQL.Database();
++        } else if (fs.existsSync(databaseFile)) {
 +          console.log('Loaded db from database.sqlite');
 +          const fileBuffer = fs.readFileSync(databaseFile);
 +          _this.database = new SQL.Database(fileBuffer);

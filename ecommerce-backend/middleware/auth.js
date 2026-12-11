@@ -69,10 +69,16 @@ function verifyToken(token) {
   try {
     const decodedHeader = JSON.parse(Buffer.from(header, 'base64url').toString());
     const decodedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    const now = Math.floor(Date.now() / 1000);
     if (decodedHeader.alg !== 'HS256' ||
         typeof decodedPayload.sub !== 'string' ||
+        !decodedPayload.sub ||
+        typeof decodedPayload.iat !== 'number' ||
+        decodedPayload.iat > now + 60 ||
         typeof decodedPayload.exp !== 'number' ||
-        decodedPayload.exp <= Math.floor(Date.now() / 1000)) {
+        decodedPayload.exp <= now ||
+        decodedPayload.exp <= decodedPayload.iat ||
+        decodedPayload.exp - decodedPayload.iat > TOKEN_TTL_SECONDS) {
       return null;
     }
     return decodedPayload;

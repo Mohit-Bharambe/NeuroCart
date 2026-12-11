@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles, ShieldCheck, RotateCcw, Monitor, Shirt, Home as HomeIcon, Dumbbell, BookOpen, Gamepad2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { ProductCard, ProductSkeleton } from '../components/ProductCard';
 import { getDynamicRecommendations } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
@@ -106,7 +106,7 @@ export const Home = () => {
         }} />
 
         <div className="max-w-7xl mx-auto relative z-10 flex flex-col items-center text-center">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5 }}
@@ -114,9 +114,9 @@ export const Home = () => {
           >
             <Sparkles className="w-4 h-4" />
             <span>AI-Powered Shopping Experience</span>
-          </motion.div>
+          </Motion.div>
 
-          <motion.h1
+          <Motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.15 }}
@@ -127,18 +127,18 @@ export const Home = () => {
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent via-purple-500 to-pink-500 animated-gradient">
               {' '}is Intelligent.
             </span>
-          </motion.h1>
+          </Motion.h1>
 
-          <motion.p
+          <Motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
             className="text-lg lg:text-xl text-gray-500 max-w-2xl mb-12 leading-relaxed"
           >
             Discover products curated specifically for you. Our AI analyzes your preferences to recommend exactly what you need.
-          </motion.p>
+          </Motion.p>
 
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45 }}
@@ -157,10 +157,10 @@ export const Home = () => {
             >
               Explore Categories
             </a>
-          </motion.div>
+          </Motion.div>
 
           {/* Stats */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.6 }}
@@ -176,14 +176,14 @@ export const Home = () => {
                 <div className="text-sm text-gray-400 mt-1">{stat.label}</div>
               </div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== CATEGORIES ==================== */}
       <section id="categories" className="py-20 px-6 bg-white border-t border-gray-50">
         <div className="max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -192,9 +192,9 @@ export const Home = () => {
           >
             <h2 className="text-3xl sm:text-4xl font-extrabold text-primary mb-3">Shop by Category</h2>
             <p className="text-gray-500 max-w-lg mx-auto">Browse our curated collections across all your favorite categories</p>
-          </motion.div>
+          </Motion.div>
 
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -202,7 +202,7 @@ export const Home = () => {
             className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-5"
           >
             {CATEGORIES.map((cat, i) => (
-              <motion.div key={cat.name} variants={fadeInUp} custom={i}>
+              <Motion.div key={cat.name} variants={fadeInUp} custom={i}>
                 <Link
                   to="/shop"
                   className="group flex flex-col items-center gap-4 p-6 bg-gray-50 hover:bg-white rounded-2xl border border-gray-100 hover:border-gray-200 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
@@ -212,15 +212,15 @@ export const Home = () => {
                   </div>
                   <span className="font-semibold text-sm text-gray-700 group-hover:text-primary transition-colors">{cat.name}</span>
                 </Link>
-              </motion.div>
+              </Motion.div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== AI RECOMMENDATIONS ==================== */}
       <section className="py-20 px-6 max-w-7xl mx-auto">
-        <motion.div
+        <Motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-50px' }}
@@ -239,7 +239,7 @@ export const Home = () => {
           <Link to="/shop" className="text-accent font-semibold hover:underline hidden sm:flex items-center gap-1 group">
             View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
-        </motion.div>
+        </Motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 stagger-children">
           {loading 
@@ -254,7 +254,7 @@ export const Home = () => {
       {/* ==================== TRUST BADGES ==================== */}
       <section className="py-20 px-6 bg-white border-t border-gray-50">
         <div className="max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
@@ -262,7 +262,7 @@ export const Home = () => {
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
           >
             {TRUST_BADGES.map((badge, i) => (
-              <motion.div
+              <Motion.div
                 key={badge.title}
                 variants={fadeInUp}
                 custom={i}
@@ -275,16 +275,16 @@ export const Home = () => {
                   <h3 className="font-bold text-gray-900">{badge.title}</h3>
                   <p className="text-sm text-gray-500 mt-0.5">{badge.desc}</p>
                 </div>
-              </motion.div>
+              </Motion.div>
             ))}
-          </motion.div>
+          </Motion.div>
         </div>
       </section>
 
       {/* ==================== RECENTLY VIEWED ==================== */}
       {state.recentlyViewed.length > 0 && (
         <section className="py-16 px-6 max-w-7xl mx-auto">
-          <motion.div
+          <Motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true }}
@@ -296,13 +296,13 @@ export const Home = () => {
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
-          </motion.div>
+          </Motion.div>
         </section>
       )}
 
       {/* ==================== NEWSLETTER CTA ==================== */}
       <section className="py-20 px-6">
-        <motion.div
+        <Motion.div
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, margin: '-50px' }}
@@ -335,7 +335,7 @@ export const Home = () => {
               Explore Products <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-        </motion.div>
+        </Motion.div>
       </section>
     </div>
   );

@@ -3,7 +3,7 @@ import { Bot, X, Send, Sparkles, ShoppingCart, Check, LoaderCircle, RotateCcw } 
 import { api } from '../services/api';
 import { simulateAIRecommendation } from '../utils/ai';
 import { useAppContext } from '../context/AppContext';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useToast } from './Toast';
 
 const CHAT_HISTORY_KEY = 'neurocart_chat_history_v1';
@@ -11,6 +11,8 @@ const MAX_SAVED_MESSAGES = 30;
 
 export const AIChatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const location = useLocation();
+  const isCheckout = location.pathname === '/checkout';
   const { state, dispatch } = useAppContext();
   const { addToast } = useToast();
   const [addingProductId, setAddingProductId] = useState(null);
@@ -34,6 +36,10 @@ export const AIChatbot = () => {
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    if (isCheckout) setIsOpen(false);
+  }, [isCheckout]);
 
   useEffect(() => {
     if (bottomRef.current) {
@@ -103,7 +109,13 @@ export const AIChatbot = () => {
     }
 
     try {
-      const history = messages.slice(-8).map((message) => ({ role: message.role === 'ai' ? 'assistant' : 'user', content: message.text }));
+      const history = messages.slice(-20).map((message) => ({
+        role: message.role === 'ai' ? 'assistant' : 'user',
+        content: message.text,
+        ...(message.role === 'ai' && Array.isArray(message.products)
+          ? { productIds: message.products.map((product) => product.id) }
+          : {})
+      }));
       let aiResponse;
       let usedCatalogFallback = false;
       try {
@@ -121,7 +133,8 @@ export const AIChatbot = () => {
         aiResponse = await simulateAIRecommendation(userQuery, {
           cart: state.cart,
           recent: state.recentlyViewed,
-          previousProducts: previousRecommendation?.products || []
+          previousProducts: previousRecommendation?.products || [],
+          history
         });
         usedCatalogFallback = true;
       }
@@ -144,14 +157,14 @@ export const AIChatbot = () => {
       {/* Floating Action Button */}
       <button 
         onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-accent to-purple-600 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 z-40 ${isOpen ? 'opacity-0 pointer-events-none scale-0' : 'opacity-100 scale-100'}`}
+        className={`fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-accent to-purple-600 rounded-full flex items-center justify-center text-white shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 z-40 ${isCheckout ? 'hidden' : ''} ${isOpen ? 'opacity-0 pointer-events-none scale-0' : 'opacity-100 scale-100'}`}
       >
         <Sparkles className="w-6 h-6 absolute animate-pulse opacity-50 -top-1 -right-1" />
         <Bot className="w-7 h-7" />
       </button>
 
       {/* Chat Window */}
-      <div className={`fixed bottom-6 right-6 w-[calc(100vw-2rem)] max-w-[380px] h-[min(550px,calc(100dvh-2rem))] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
+      <div className={`fixed bottom-6 right-6 w-[calc(100vw-2rem)] max-w-[380px] h-[min(550px,calc(100dvh-2rem))] bg-white rounded-2xl shadow-2xl border border-gray-100 flex flex-col z-50 transition-all duration-300 origin-bottom-right ${isCheckout ? 'hidden' : ''} ${isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'}`}>
         {/* Header */}
         <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-4 rounded-t-2xl flex justify-between items-center shrink-0 shadow-md">
           <div className="flex items-center gap-3">
@@ -169,6 +182,7 @@ export const AIChatbot = () => {
               onClick={() => {
                 const greeting = 'Hi! I am your AI shopping assistant. What are you looking for today?';
                 setMessages([{ role: 'ai', text: greeting, products: null }]);
+                setAddedProductIds([]);
               }}
               aria-label="Start a new chat"
               title="New chat"

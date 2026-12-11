@@ -8,6 +8,7 @@ import { sequelize } from '../models/index.js';
 
 const router = express.Router();
 router.use(requireAuth);
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function expandOrderProducts(order) {
   const products = await Promise.all(order.products.map(async (item) => ({
@@ -125,6 +126,9 @@ router.post('/', async (req, res, next) => {
 
 router.get('/:orderId', async (req, res, next) => {
   try {
+    if (!UUID_PATTERN.test(req.params.orderId)) {
+      return res.status(400).json({ error: 'Invalid order ID' });
+    }
     let order = await Order.findOne({
       where: { id: req.params.orderId, userId: req.user.id }
     });

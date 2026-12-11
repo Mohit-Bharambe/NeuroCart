@@ -32,7 +32,7 @@ export const Login = () => {
       await api.syncCart(state.cart);
       dispatch({ type: 'SET_CART', payload: await api.getCart() });
       navigate('/');
-    } catch (syncError) {
+    } catch {
       setError('You are signed in, but some guest cart items could not be synced. Your account is active; please review your cart before checkout.');
     } finally {
       setLoading(false);

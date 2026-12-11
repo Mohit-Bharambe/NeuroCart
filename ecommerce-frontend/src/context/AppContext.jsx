@@ -26,6 +26,7 @@ const initialState = {
   userActions: [],
   searchQuery: '',
   isCartOpen: false,
+  isWishlistOpen: false,
   isSessionLoading: Boolean(localStorage.getItem('token')),
 };
 
@@ -40,7 +41,7 @@ function appReducer(state, action) {
     case 'SESSION_READY':
       return { ...state, isSessionLoading: false };
     case 'LOGOUT':
-      return { ...state, user: null, token: null, cart: [], wishlist: [], isSessionLoading: false };
+      return { ...state, user: null, token: null, cart: [], wishlist: [], isCartOpen: false, isWishlistOpen: false, isSessionLoading: false };
     case 'ADD_TO_CART': {
       const existingItem = state.cart.find(item => item.id === action.payload.id);
       const newCart = existingItem
@@ -106,6 +107,10 @@ function appReducer(state, action) {
       };
     case 'TOGGLE_CART':
       return { ...state, isCartOpen: !state.isCartOpen };
+    case 'TOGGLE_WISHLIST_VIEW':
+      return { ...state, isWishlistOpen: !state.isWishlistOpen };
+    case 'CLOSE_WISHLIST_VIEW':
+      return { ...state, isWishlistOpen: false };
     case 'LOG_ACTION':
       return {
         ...state,

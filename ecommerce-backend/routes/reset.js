@@ -12,7 +12,7 @@ import { defaultOrders } from '../defaultData/defaultOrders.js';
 const router = express.Router();
 
 router.post('/', async (req, res, next) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (!['development', 'test'].includes(process.env.NODE_ENV)) {
     return res.status(404).json({ error: 'Not found' });
   }
 

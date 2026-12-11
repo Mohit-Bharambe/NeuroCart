@@ -65,18 +65,22 @@ if (databaseMode === 'url') {
     await saveDatabaseToFile();
   };
 
-  sequelize.addHook('afterCreate', persistOutsideTransaction);
-  sequelize.addHook('afterDestroy', persistOutsideTransaction);
-  sequelize.addHook('afterUpdate', persistOutsideTransaction);
-  sequelize.addHook('afterSave', persistOutsideTransaction);
-  sequelize.addHook('afterUpsert', persistOutsideTransaction);
-  sequelize.addHook('afterBulkCreate', persistOutsideTransaction);
-  sequelize.addHook('afterBulkDestroy', persistOutsideTransaction);
-  sequelize.addHook('afterBulkUpdate', persistOutsideTransaction);
+  // Tests use a fresh in-memory SQL.js database per Node test process. Never
+  // export test fixtures to the development database.sqlite file.
+  if (process.env.NODE_ENV !== 'test') {
+    sequelize.addHook('afterCreate', persistOutsideTransaction);
+    sequelize.addHook('afterDestroy', persistOutsideTransaction);
+    sequelize.addHook('afterUpdate', persistOutsideTransaction);
+    sequelize.addHook('afterSave', persistOutsideTransaction);
+    sequelize.addHook('afterUpsert', persistOutsideTransaction);
+    sequelize.addHook('afterBulkCreate', persistOutsideTransaction);
+    sequelize.addHook('afterBulkDestroy', persistOutsideTransaction);
+    sequelize.addHook('afterBulkUpdate', persistOutsideTransaction);
+  }
 }
 
 export async function saveDatabaseToFile(connection = null) {
-  if (databaseMode !== 'sqlite') return;
+  if (databaseMode !== 'sqlite' || process.env.NODE_ENV === 'test') return;
   const dbInstance = connection || await sequelize.connectionManager.getConnection();
   const binaryArray = dbInstance.database.export();
   fs.writeFileSync('database.sqlite', Buffer.from(binaryArray));

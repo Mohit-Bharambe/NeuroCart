@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'neurocart-integration-test-secret';
+process.env.CLIENT_ORIGIN = 'http://localhost:5173';
 
 const [
   { default: app },
@@ -48,6 +49,31 @@ test('authenticated cart and order routes enforce ownership and preserve data on
   const health = await request('/health');
   assert.equal(health.status, 200);
   assert.deepEqual(health.body, { status: 'ok', database: 'connected' });
+  const headersResponse = await fetch(`${baseUrl}/health`);
+  assert.equal(headersResponse.headers.get('x-powered-by'), null);
+  assert.equal(headersResponse.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(headersResponse.headers.get('x-frame-options'), 'DENY');
+  const blockedOrigin = await fetch(`${baseUrl}/health`, {
+    headers: { origin: 'https://untrusted.example.test' }
+  });
+  assert.equal(blockedOrigin.status, 403);
+  assert.deepEqual(await blockedOrigin.json(), { error: 'Origin is not allowed by CORS' });
+  const allowedOrigin = await fetch(`${baseUrl}/health`, {
+    headers: { origin: 'http://localhost:5173' }
+  });
+  assert.equal(allowedOrigin.status, 200);
+  assert.equal(allowedOrigin.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+  for (const [path, method, body] of [
+    ['/api/cart-items', 'GET'],
+    ['/api/cart-items', 'POST', { productId: '00000000-0000-4000-8000-000000000001', quantity: 1 }],
+    ['/api/cart-items/sync', 'POST', { items: [] }],
+    ['/api/payment-summary', 'GET'],
+    ['/api/orders', 'GET'],
+    ['/api/orders', 'POST', { shippingAddress: {} }]
+  ]) {
+    assert.equal((await request(path, { method, body })).status, 401, `${method} ${path} must require authentication`);
+  }
 
   const register = async (email) => {
     const result = await request('/api/auth/register', {
@@ -69,6 +95,10 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     email: 'first@example.test'
   });
   assert.equal((await request('/api/auth/me')).status, 401);
+  assert.equal((await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'first@example.test', password: 'x'.repeat(129) }
+  })).status, 400);
 
   const product = await Product.create({
     name: 'Integration Test Product',
@@ -103,7 +133,7 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     priceCents: 45000,
     keywords: ['running shoes', 'footwear']
   });
-  await Product.create({
+  const premiumShoe = await Product.create({
     name: 'Premium Running Shoes',
     image: 'images/premium-shoes.png',
     rating: { stars: 4.8, count: 90 },
@@ -124,12 +154,16 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     method: 'POST',
     body: {
       message: 'show me cheaper ones',
-      history: [{ role: 'user', content: 'I am looking for running shoes' }]
+      history: [
+        { role: 'user', content: 'I am looking for running shoes' },
+        { role: 'assistant', content: 'Here are some running shoes.', productIds: [premiumShoe.id] }
+      ]
     }
   });
   assert.equal(contextualResults.status, 200);
   assert.ok(contextualResults.body.products.length > 0, JSON.stringify(contextualResults.body));
   assert.ok(contextualResults.body.products.every((item) => item.keywords.includes('running shoes')));
+  assert.ok(contextualResults.body.products.every((item) => item.price < premiumShoe.priceCents / 100));
 
   const noBudgetResults = await request('/api/ai/chat', {
     method: 'POST',
@@ -341,5 +375,30 @@ test('authenticated cart and order routes enforce ownership and preserve data on
     body: { items: [{ productId: 'missing-product', quantity: 1 }] }
   });
   assert.equal(invalidSync.status, 400);
+  assert.equal((await request('/api/cart-items', {
+    token: first.token,
+    method: 'POST',
+    body: { productId: 'not-a-valid-id', quantity: 1 }
+  })).status, 400);
+  assert.equal((await request('/api/cart-items/not-a-valid-id', {
+    token: first.token,
+    method: 'DELETE'
+  })).status, 400);
+  assert.equal((await request('/api/orders/not-a-valid-id', { token: first.token })).status, 400);
   assert.equal((await request('/api/cart-items', { token: first.token })).body.length, 2);
+
+  const firstOrders = await request('/api/orders', { token: first.token });
+  const secondOrders = await request('/api/orders', { token: second.token });
+  assert.equal(firstOrders.body.length, 1);
+  assert.deepEqual(secondOrders.body, []);
+  assert.equal(successfulOrder.body.payment.provider, 'simulation');
+
+  const productCountBeforeResetAttempt = await Product.count();
+  const previousNodeEnv = process.env.NODE_ENV;
+  for (const environment of ['staging', 'production']) {
+    process.env.NODE_ENV = environment;
+    assert.equal((await request('/api/reset', { method: 'POST' })).status, 404);
+    assert.equal(await Product.count(), productCountBeforeResetAttempt);
+  }
+  process.env.NODE_ENV = previousNodeEnv;
 });

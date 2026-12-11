@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowUp } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 
 export const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -28,7 +28,7 @@ export const ScrollToTop = () => {
   return (
     <AnimatePresence>
       {showButton && (
-        <motion.button
+        <Motion.button
           initial={{ opacity: 0, scale: 0.5, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.5, y: 20 }}
@@ -37,7 +37,7 @@ export const ScrollToTop = () => {
           aria-label="Back to top"
         >
           <ArrowUp className="w-5 h-5 group-hover:-translate-y-0.5 transition-transform" />
-        </motion.button>
+        </Motion.button>
       )}
     </AnimatePresence>
   );

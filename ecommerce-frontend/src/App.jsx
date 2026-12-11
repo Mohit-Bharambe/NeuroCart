@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
+import { WishlistDrawer } from './components/WishlistDrawer';
 import { AIChatbot } from './components/AIChatbot';
 import { ScrollToTop } from './components/ScrollToTop';
 import { PageTransition } from './components/PageTransition';
@@ -46,6 +47,7 @@ function App() {
 
       <Footer />
       <CartDrawer isOpen={state.isCartOpen} />
+      <WishlistDrawer isOpen={state.isWishlistOpen} />
       <AIChatbot />
     </div>
   );

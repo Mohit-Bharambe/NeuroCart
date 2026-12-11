@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, Info, AlertTriangle, X, ShoppingBag, Heart } from 'lucide-react';
 
 const ToastContext = createContext();
@@ -53,7 +53,7 @@ export function ToastProvider({ children }) {
       <div className="fixed top-24 right-4 z-[100] flex flex-col gap-3 pointer-events-none max-w-sm w-full">
         <AnimatePresence mode="popLayout">
           {toasts.map(toast => (
-            <motion.div
+            <Motion.div
               key={toast.id}
               layout
               initial={{ opacity: 0, x: 80, scale: 0.9 }}
@@ -81,7 +81,7 @@ export function ToastProvider({ children }) {
                   style={{ animationDuration: `${toast.duration}ms` }}
                 />
               </div>
-            </motion.div>
+            </Motion.div>
           ))}
         </AnimatePresence>
       </div>

@@ -3,7 +3,7 @@ import { Heart, ShoppingBag, Star } from 'lucide-react';
 import { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { useToast } from './Toast';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { api } from '../services/api';
 
 export const ProductCard = ({ product }) => {
@@ -40,7 +40,7 @@ export const ProductCard = ({ product }) => {
   };
 
   return (
-    <motion.article
+    <Motion.article
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
@@ -102,7 +102,7 @@ export const ProductCard = ({ product }) => {
           </button>
         </div>
       </div>
-    </motion.article>
+    </Motion.article>
   );
 };
 

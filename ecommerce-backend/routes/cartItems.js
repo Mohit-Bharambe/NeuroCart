@@ -8,6 +8,11 @@ import { sequelize } from '../models/index.js';
 const router = express.Router();
 router.use(requireAuth);
 
+const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const LEGACY_DEMO_PRODUCT_ID_PATTERN = /^new-prod-\d+-\d+$/;
+const isValidProductId = (value) => typeof value === 'string' &&
+  (UUID_PATTERN.test(value) || LEGACY_DEMO_PRODUCT_ID_PATTERN.test(value));
+
 router.get('/', async (req, res, next) => {
   try {
     const expand = req.query.expand;
@@ -38,7 +43,7 @@ router.post('/sync', async (req, res, next) => {
     for (const item of req.body.items) {
       const productId = item?.productId || item?.id;
       const quantity = item?.quantity ?? 1;
-      if (typeof productId !== 'string' || !productId ||
+      if (!isValidProductId(productId) ||
           !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
         return res.status(400).json({ error: 'Each cart item needs a valid product ID and quantity from 1 to 10' });
       }
@@ -95,12 +100,13 @@ router.post('/sync', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const { productId, quantity } = req.body;
-    const product = await Product.findByPk(productId);
-    if (!product) return res.status(400).json({ error: 'Product not found' });
-
+    if (!isValidProductId(productId)) return res.status(400).json({ error: 'Invalid product ID' });
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return res.status(400).json({ error: 'Quantity must be an integer between 1 and 10' });
     }
+
+    const product = await Product.findByPk(productId);
+    if (!product) return res.status(400).json({ error: 'Product not found' });
 
     let cartItem = await CartItem.findOne({
       where: { productId, userId: req.user.id }
@@ -131,6 +137,7 @@ router.put('/:productId', async (req, res, next) => {
   try {
     const { productId } = req.params;
     const { quantity, deliveryOptionId } = req.body;
+    if (!isValidProductId(productId)) return res.status(400).json({ error: 'Invalid product ID' });
     const cartItem = await CartItem.findOne({
       where: { productId, userId: req.user.id }
     });
@@ -160,6 +167,7 @@ router.put('/:productId', async (req, res, next) => {
 router.delete('/:productId', async (req, res, next) => {
   try {
     const { productId } = req.params;
+    if (!isValidProductId(productId)) return res.status(400).json({ error: 'Invalid product ID' });
     const cartItem = await CartItem.findOne({
       where: { productId, userId: req.user.id }
     });
